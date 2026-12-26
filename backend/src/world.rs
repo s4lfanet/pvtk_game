@@ -11,7 +11,7 @@ pub const WIDTH: i64 = 28; // tile @24px, sama untuk semua peta
 pub const HEIGHT: i64 = 35;
 pub const START: (i64, i64) = (13, 11); // posisi awal di desa
 pub const NAMES: [(i64, &str); 5] =
-    [(VILLAGE, "世界村 Shijie Cun"), (GATE, "村口 Cunkou"), (HALL, "迎客殿 Yingke Dian"), (SQUARE, "神剑广场 Shenjian Guangchang"), (FOREST, "枫树林 Fengshu Lin")];
+    [(VILLAGE, "World Village"), (GATE, "Village Gate"), (HALL, "Guest Hall"), (SQUARE, "Divine Sword Square"), (FOREST, "Maple Forest")];
 const ENTRIES: [(i64, i64); 5] = [(13, 11), (14, 6), (13, 11), (13, 5), (13, 5)];
 const RIVER_ROW: i64 = 19; // sungai di bawah jembatan batu Shenjian Guangchang
 const FENCE_ROW: i64 = 21; // sungai pemisah desa dan lapangan (dua baris)

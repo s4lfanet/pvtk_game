@@ -7,7 +7,9 @@ Server private game MIDlet "PVTK" (WorldOL, klien APK Vietnam berteks Inggris) u
 
 ## Komunikasi
 - Balas dalam **bahasa Indonesia**, ringkas (pemilik sering membaca di HP).
-- Komentar kode, pesan commit, dan teks dalam game: bahasa Indonesia.
+- Komentar kode, pesan commit, panel admin, dan log server: bahasa Indonesia.
+- **Teks yang tampil di dalam game: bahasa Inggris** (klien APK berbahasa Inggris), termasuk isi `backend/data/bawaan.json` dan pesan balasan server.
+- Nama monster di daftar `hunts` quest harus sama persis dengan nama monsternya (diuji `cargo test`).
 - Preferensi pemilik untuk pemrograman di luar proyek ini: PHP. Untuk backend proyek ini dipilih Rust.
 
 ## Peta repo
@@ -17,7 +19,7 @@ Server private game MIDlet "PVTK" (WorldOL, klien APK Vietnam berteks Inggris) u
 | `panel/` | sumber panel React/Vite; hasil build masuk `server/admin/web` (ditanam ke binary) |
 | `server/` | `install.sh`, skrip bantu, server PHP lama (`src/`), uji (`tests/`) |
 | `alat/` | pembuat paket gambar panel dari APK, pembaca rekaman |
-| `musik/`, `patch-apk.sh`, `.github/workflows/build-apk.yml` | patch dan build APK (hanya repo private) |
+| `musik/`, `potret/`, `patch-apk.sh`, `.github/workflows/build-apk.yml` | patch dan build APK (hanya repo private) |
 
 ## Perintah
 ```bash
@@ -57,4 +59,4 @@ Perubahan harus berlaku lewat update itu saja, tanpa langkah manual tambahan di 
 - Jangan minta data akun pemain atau berkas internal perusahaan dari pihak lain.
 
 ## Status verifikasi
-Uji otomatis lolos di 1.1.0 dan fitur utama dicoba dengan kode klien dari APK. **Belum dikonfirmasi di HP** untuk fitur 1.1.0.
+Uji otomatis lolos di 1.2.0. **Belum dikonfirmasi di HP** untuk fitur 1.1.0 dan potret pet 1.2.0.

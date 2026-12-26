@@ -68,7 +68,7 @@ pub fn deliver(db: &Connection, to: i64, m: &Draft) -> Result<Option<i64>> {
 }
 /// Surat hadiah dari admin.
 pub fn gift(body: String, silver: i64, items: Vec<(i64, i64)>) -> Draft {
-    Draft { kind: SYSTEM, name: "Admin".into(), title: "Hadiah dari admin".into(), body, silver, items, ..Draft::default() }
+    Draft { kind: SYSTEM, name: "Admin".into(), title: "Gift from admin".into(), body, silver, items, ..Draft::default() }
 }
 /// 11014: pemberitahuan surat baru.
 pub fn notice(id: i64, title: &str) -> Out {
@@ -125,7 +125,7 @@ impl Core<'_> {
     }
     /// 11008
     pub fn mail_detail(self, a: &Actor, id: i64) -> Result<Out> {
-        let Some(m) = Mail::load(self.db, id)?.filter(|m| m.owner == a.id || m.sender == a.id) else { return Ok(Out::fail(11008, "Surat tidak ada")) };
+        let Some(m) = Mail::load(self.db, id)?.filter(|m| m.owner == a.id || m.sender == a.id) else { return Ok(Out::fail(11008, "Mail not found")) };
         if m.owner == a.id {
             db::run(self.db, "UPDATE mails SET read=1 WHERE id=?", [id])?;
         }
@@ -136,7 +136,7 @@ impl Core<'_> {
     /// 11034: rincian barang di dalam surat.
     pub fn mail_item(self, a: &Actor, id: i64, slot: i64) -> Result<Out> {
         let item = Mail::load(self.db, id)?.filter(|m| m.owner == a.id || m.sender == a.id).and_then(|m| m.stack(slot));
-        let Some(item) = item else { return Ok(Out::fail(11034, "Barang tidak ada")) };
+        let Some(item) = item else { return Ok(Out::fail(11034, "Item not found")) };
         let mut out = ok(11034);
         items::write_item(&mut out, self.data, item);
         out.b(0); // tanpa set
@@ -157,57 +157,57 @@ impl Core<'_> {
             let id = db::number(self.db, "SELECT id FROM actors WHERE name=?", [p.str()?.trim()])?;
             Actor::load(self.db, id)?
         };
-        let Some(to) = to.filter(|t| t.delete_at == 0) else { return fail("Pemain tujuan tidak ditemukan") };
+        let Some(to) = to.filter(|t| t.delete_at == 0) else { return fail("Recipient not found") };
         if to.id == a.id {
-            return fail("Tidak bisa mengirim surat ke diri sendiri");
+            return fail("You cannot mail yourself");
         }
         if gold != 0 || leaf != 0 || ask_gold != 0 || ask_leaf != 0 {
-            return fail("Hanya silver yang bisa dikirim");
+            return fail("Only silver can be sent");
         }
         if silver < 0 || silver > a.money || !(0..=1_000_000_000).contains(&ask) {
-            return fail("Silver tidak cukup");
+            return fail("Not enough silver");
         }
         if slots.len() > 3 || body.is_empty() && silver == 0 && slots.is_empty() {
-            return fail("Isi surat dulu");
+            return fail("Write a message first");
         }
         if ask > 0 && silver == 0 && slots.is_empty() {
-            return fail("Tagihan harus disertai barang");
+            return fail("A charge needs an attached item");
         }
         if self.blocks(to.id, a.id)? {
-            return fail("Pemain ini tidak menerima suratmu");
+            return fail("This player does not accept your mail");
         }
         let change = self.db.unchecked_transaction()?;
         for s in &slots {
             let mine = items::BAG.contains(&s.slot) && self.stack(a.id, s.slot)?.is_some_and(|have| have.id == s.id);
             if !mine || !self.remove(a.id, s.slot, s.count)? {
-                return fail("Barang ini tidak bisa dikirim"); // termasuk pet; transaksi dibatalkan
+                return fail("This item cannot be sent"); // termasuk pet; transaksi dibatalkan
             }
         }
         db::run(self.db, "UPDATE actors SET money=money-? WHERE id=?", [silver, a.id])?;
         let draft = Draft { kind: PLAYER, sender: a.id, name: a.name.clone(), title: String::new(), body, silver, ask, items: slots.iter().map(|s| (s.id, s.count)).collect() };
-        let Some(id) = deliver(self.db, to.id, &draft)? else { return fail("Kotak surat penerima penuh") };
+        let Some(id) = deliver(self.db, to.id, &draft)? else { return fail("The recipient's mailbox is full") };
         change.commit()?;
         Ok((ok(11009), Some((to.id, notice(id, &a.name)))))
     }
     /// 11011: ambil isi surat; suratnya lalu terhapus. Tagihan dibayar ke pengirim lewat surat.
     pub fn claim_mail(self, a: &Actor, id: i64) -> Result<Sent> {
         let fail = |why: &str| Ok((Out::fail(11011, why), None));
-        let Some(m) = self.my_mail(a, id)? else { return fail("Surat tidak ada") };
+        let Some(m) = self.my_mail(a, id)? else { return fail("Mail not found") };
         let money = a.money + m.silver - m.ask;
         if money < 0 {
-            return fail("Silver tidak cukup untuk membayar tagihan");
+            return fail("Not enough silver to pay the charge");
         }
         let change = self.db.unchecked_transaction()?;
         for (item, count) in &m.items {
             if !self.add(a.id, *item, *count)? {
-                return fail("Tas penuh"); // transaksi dibatalkan
+                return fail("Bag is full"); // transaksi dibatalkan
             }
         }
         db::run(self.db, "UPDATE actors SET money=? WHERE id=?", [money, a.id])?;
         db::run(self.db, "DELETE FROM mails WHERE id=?", [id])?;
         let mut news = None;
         if m.ask > 0 && Actor::load(self.db, m.sender)?.is_some() {
-            let paid = Draft { kind: RECEIPT, sender: a.id, name: a.name.clone(), title: format!("Pembayaran dari {}", a.name), body: "Tagihanmu sudah dibayar.".into(), silver: m.ask, ..Draft::default() };
+            let paid = Draft { kind: RECEIPT, sender: a.id, name: a.name.clone(), title: format!("Payment from {}", a.name), body: "Your charge has been paid.".into(), silver: m.ask, ..Draft::default() };
             // kotak penuh: silver langsung diberikan supaya tidak hilang
             match deliver(self.db, m.sender, &paid)? {
                 Some(id) => news = Some((m.sender, notice(id, &paid.title))),
@@ -226,23 +226,23 @@ impl Core<'_> {
     /// 11012: penerima mengembalikan, atau pengirim menarik kembali kirimannya.
     pub fn return_mail(self, a: &Actor, id: i64) -> Result<Sent> {
         let fail = |why: &str| Ok((Out::fail(11012, why), None));
-        let Some(m) = Mail::load(self.db, id)?.filter(|m| m.kind == PLAYER && (m.owner == a.id || m.sender == a.id) && m.holds()) else { return fail("Surat ini tidak bisa dikembalikan") };
+        let Some(m) = Mail::load(self.db, id)?.filter(|m| m.kind == PLAYER && (m.owner == a.id || m.sender == a.id) && m.holds()) else { return fail("This mail cannot be returned") };
         if Actor::load(self.db, m.sender)?.is_none() {
-            return fail("Pengirimnya sudah tidak ada");
+            return fail("The sender no longer exists");
         }
         let change = self.db.unchecked_transaction()?;
         db::run(self.db, "DELETE FROM mails WHERE id=?", [id])?;
         let name = self.actor_name(m.owner)?;
-        let back = Draft { kind: RETURNED, sender: m.owner, title: format!("Kembalian dari {name}"), name, body: m.body, silver: m.silver, ask: 0, items: m.items };
-        let Some(new) = deliver(self.db, m.sender, &back)? else { return fail("Kotak surat pengirim penuh") };
+        let back = Draft { kind: RETURNED, sender: m.owner, title: format!("Returned by {name}"), name, body: m.body, silver: m.silver, ask: 0, items: m.items };
+        let Some(new) = deliver(self.db, m.sender, &back)? else { return fail("The sender's mailbox is full") };
         change.commit()?;
         Ok((ok(11012), Some((m.sender, notice(new, &back.title)))))
     }
     /// 11013
     pub fn delete_mail(self, a: &Actor, id: i64) -> Result<Out> {
-        let Some(m) = self.my_mail(a, id)? else { return Ok(Out::fail(11013, "Surat tidak ada")) };
+        let Some(m) = self.my_mail(a, id)? else { return Ok(Out::fail(11013, "Mail not found")) };
         if m.holds() {
-            return Ok(Out::fail(11013, "Ambil atau kembalikan isinya dulu"));
+            return Ok(Out::fail(11013, "Collect or return the contents first"));
         }
         db::run(self.db, "DELETE FROM mails WHERE id=?", [id])?;
         Ok(ok(11013))

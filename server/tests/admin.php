@@ -55,8 +55,11 @@ check('login', web('masuk', 'POST', ['password' => $argv[1]])['status'] === 200 
 check('CSRF ditolak', web('setelan', 'PUT', ['exp' => 5])['status'] === 419);
 $csrf = $keep;
 Data::load($db);
+// Acuan isi bawaan adalah milik server Rust (teks bahasa Inggris), bukan server PHP lama.
+foreach (json_decode(file_get_contents(__DIR__ . '/../../backend/data/bawaan.json'), true) as $kind => $rows) {
+    Data::${$kind} = array_column($rows, 1, 0);
+}
 $all = web('semua');
-unset($all['data']['npc'][array_search(29, array_column($all['data']['npc'], 0), true)]); // Penjaga Gudang hanya ada di server Rust
 foreach (array_keys(PAGES_TEST) as $kind) {                 // setiap entri bawaan bisa dibuka dan disimpan tanpa berubah
     check("daftar $kind", array_column($all['data'][$kind], 1, 0) == Data::${$kind});
     foreach (PAGES_TEST[$kind] as $id) {

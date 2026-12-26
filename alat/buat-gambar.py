@@ -202,4 +202,5 @@ def main():
         print('Kosong di APK:', ', '.join(empty))
 
 
-main()
+if __name__ == "__main__":
+    main()

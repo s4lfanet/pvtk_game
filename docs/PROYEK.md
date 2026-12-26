@@ -8,7 +8,7 @@ Memainkan PVTK di server buatan sendiri (VPS Ubuntu, x86_64) bersama teman dekat
 - Game aslinya dari Tiongkok: 世界OL / TWOL. Pemilik ingin alur awal (pembuatan karakter, tutorial) mengikuti versi Tiongkok.
 - APK Tiongkok sudah dilihat, tetapi proteksinya tidak dibongkar; server ini melayani protokol klien Vietnam/Inggris.
 
-## Status (server 1.1.0)
+## Status (server 1.2.0)
 Sudah ada:
 - Akun, karakter, mode tamu; peta, gerak, pemain lain, chat
 - Battle lokal, EXP, level, barang jatuhan, dungeon dengan jatah harian
@@ -16,6 +16,8 @@ Sudah ada:
 - Pet: telur, pasang, ganti nama, tiket EXP, batu potensi/pemurni, skill pet
 - Surat (silver, barang, tagihan), teman/blokir, lihat pemain, peringkat, gudang, bantuan
 - Panel admin HTTPS: data game, pemain, setelan, gambar
+- Isi dan pesan dalam game berbahasa Inggris
+- Potret pet: server mengirim nomor potret; gambarnya ditanam ke APK oleh `patch-apk.sh` (`alat/buat-potret.py`, `potret/`), karena klien tidak pernah mengunduhnya
 
 Belum ada (dijawab "belum tersedia"):
 - Party, PK dan battle remote (perlu simulasi battle di server)

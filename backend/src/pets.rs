@@ -13,7 +13,7 @@ const AGE_MS: i64 = 3650 * 86_400_000; // umur pet: praktis tidak habis
 const SP_PER_LEVEL: i64 = 10;
 const MAX_SKILL: i64 = 10;
 const AUTO_SLOTS: usize = 6;
-pub const NATURES: [(i64, &str); 3] = [(7, "Bijak"), (8, "Gagah"), (9, "Lincah")];
+pub const NATURES: [(i64, &str); 3] = [(7, "Wise"), (8, "Brave"), (9, "Nimble")];
 const TAUGHT: i64 = 0; // golongan skill: dari pelatih, bakat acak, khas
 const TALENT: i64 = 1;
 
@@ -130,13 +130,13 @@ impl Pet {
         for (id, have) in &skills {
             write_skill(p, d, *id, *have);
         }
-        p.b(0).i(0).s(0); // VIP, status bawaan, ikon kepala
+        p.b(0).i(0).s(kind.style); // VIP, status bawaan, potret (tx_<nomor>.png, ditanam ke APK)
     }
     /// Item.fromBytes untuk pet (kelas 3).
     pub fn write_item(&self, p: &mut Out, d: &Data) {
         let kind = self.kind(d);
         let nature = NATURES.iter().find(|n| n.0 == kind.nature).map_or("?", |n| n.1);
-        p.s(1).s(0).b(0).b(0).s(0).s(self.slot).b(0).b(ITEM_KIND).t(&self.name).b(kind.icon).t(&format!("{}, sifat {nature}.", kind.name))
+        p.s(1).s(0).b(0).b(0).s(0).s(self.slot).b(0).b(ITEM_KIND).t(&self.name).b(kind.icon).t(&format!("{}, {nature} nature.", kind.name))
             .b(kind.grade).b(0).s(kind.style).b(self.level).b(0);
     }
     fn can_learn(&self, d: &Data, s: &Skill) -> bool {
@@ -287,7 +287,7 @@ impl Core<'_> {
         let mut out = Out::new(14001);
         out.s(SKILL_SHOP);
         let Some(pet) = self.pet(actor, ACTIVE)? else {
-            out.b(-1).t("Pasang pet dulu sebelum menemui pelatih");
+            out.b(-1).t("Equip a pet before visiting the trainer");
             return Ok(out);
         };
         let have = known(self.data, &pet.learned);
@@ -302,17 +302,17 @@ impl Core<'_> {
     /// 14002 untuk pelatih pet.
     pub fn learn_pet_skill(self, a: &Actor, id: i64, level: i64) -> Result<Out> {
         let fail = |why: String| Ok(Out::fail(14002, why));
-        let Some(pet) = self.pet(a.id, ACTIVE)? else { return fail("Pasang pet dulu".into()) };
+        let Some(pet) = self.pet(a.id, ACTIVE)? else { return fail("Equip a pet first".into()) };
         let mut have = known(self.data, &pet.learned);
         let Some(s) = self.data.petskill.get(&id).filter(|s| pet.can_learn(self.data, s) && level == have.get(&id).unwrap_or(&0) + 1 && level <= MAX_SKILL) else {
-            return fail("Skill ini tidak bisa dipelajari".into());
+            return fail("This skill cannot be learned".into());
         };
         if pet.level < skills::need(s, level) {
-            return fail(format!("Butuh pet level {}", skills::need(s, level)));
+            return fail(format!("Requires pet level {}", skills::need(s, level)));
         }
         let (points, money) = (pet.skill_points(self.data) - sp(level), a.money - price(level));
         if points < 0 || money < 0 {
-            return fail(if points < 0 { "Poin skill pet kurang" } else { "Uang tidak cukup" }.into());
+            return fail(if points < 0 { "Not enough pet skill points" } else { "Not enough money" }.into());
         }
         have.insert(id, level);
         let change = self.db.unchecked_transaction()?;

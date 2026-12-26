@@ -2,19 +2,19 @@
 use crate::packet::Out;
 
 const PAGES: [(&str, &str); 7] = [
-    ("Mulai bermain", "Ikuti tanda di atas kepala NPC. Tekan nama quest untuk berjalan otomatis ke tujuan. Quest awal memberi EXP, silver, dan perlengkapan."),
-    ("Pertarungan", "Mendekati monster memulai pertarungan bergiliran. Kalah tidak mengurangi barang atau EXP; HP dan MP selalu pulih setelahnya."),
-    ("Skill", "Guru di desa mengajar skill kelasmu. Tiap naik level memberi 20 poin skill. Skill yang dilupakan mengembalikan poinnya, tetapi silvernya tidak."),
-    ("Pet", "Telur pet dijual di Pedagang Pet dan juga didapat dari quest. Buka telurnya di tas, lalu pasang petnya. Batu Pemurni dan Batu Potensi memperbaiki bakatnya."),
-    ("Dungeon", "Bicara dengan Penjaga Kota di desa. EXP di dungeon lebih besar, tetapi jatah masuk per hari terbatas."),
-    ("Gudang dan surat", "Penjaga Gudang di desa menyimpan sampai 30 barang. Silver dan barang bisa dikirim ke pemain lain lewat surat, juga dengan tagihan yang dibayar saat surat diambil."),
-    ("Teman", "Tekan pemain lain untuk menambah teman atau memblokirnya. Chat dan surat dari pemain yang diblokir tidak sampai kepadamu."),
+    ("Getting started", "Follow the marks above NPCs. Tap a quest name to walk there automatically. Early quests give EXP, silver and gear."),
+    ("Battles", "Walking into a monster starts a turn-based battle. Losing costs no items or EXP, and HP and MP are restored afterwards."),
+    ("Skill", "Mentors in the village teach your class skills. Each level gives 20 skill points. Forgetting a skill returns its points but not the silver."),
+    ("Pet", "Pet eggs are sold by the Pet Merchant and given by quests. Open the egg in your bag, then equip the pet. Purify and Potential Stones improve its talents."),
+    ("Dungeon", "Talk to the City Guard in the village. Dungeons give more EXP but have a daily entry limit."),
+    ("Warehouse and mail", "The Warehouse Keeper stores up to 30 items. Send silver and items to players by mail, optionally with a charge paid on collection."),
+    ("Friends", "Tap another player to add or block them. Chat and mail from blocked players will not reach you."),
 ];
 
 /// Hanya ada satu halaman; tiap baris membuka isinya sendiri.
 pub fn page() -> Out {
     let mut out = Out::new(16005);
-    out.i(0).t("Bantuan").b(PAGES.len() as i64);
+    out.i(0).t("Help").b(PAGES.len() as i64);
     for (i, (title, text)) in PAGES.iter().enumerate() {
         out.i(i as i64 + 1).b(1).t(title).t(text);
     }

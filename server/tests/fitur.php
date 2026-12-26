@@ -129,16 +129,16 @@ check('ambil dari gudang ditumpuk', $geser(0, 90) === 0 && $one("SELECT qty FROM
 check('jenis peringkat', ask($a, new Packet(13541), 13541)->byte() === 4);
 $db->exec("UPDATE actors SET level=30 WHERE id=$idB");
 $r = ask($a, (new Packet(13542))->wByte(1)->wByte(0)->wByte(10)->wShort(1), 13542);
-check('peringkat level', $r->short() >= 2 && $r->byte() === 2 && $r->str() === 'Nama' && $r->str() === 'Level');
+check('peringkat level', $r->short() >= 2 && $r->byte() === 2 && $r->str() === 'Name' && $r->str() === 'Level');
 check('halaman jauh kosong', ($r = ask($a, (new Packet(13542))->wByte(1)->wByte(0)->wByte(10)->wShort(50), 13542))->short() >= 2 && $r->byte() === 2);
-check('peringkat sendiri', str_contains(ask($b, (new Packet(13543))->wByte(1), 13543)->str(), 'kamu peringkat '));
+check('peringkat sendiri', str_contains(ask($b, (new Packet(13543))->wByte(1), 13543)->str(), 'your rank is '));
 $r = ask($a, (new Packet(14001))->wShort(3), 14001); $r->short(); $r->byte(); $r->byte();
 $skill = $r->short();
 $db->exec("INSERT INTO skills VALUES($idA,$skill,2)");
 $r = ask($a, (new Packet(14006))->wInt($skill)->wByte(0), 14006);
 check('turunkan skill satu level', $r->byte() === 0 && $r->int() === $skill && $one("SELECT level FROM skills WHERE actor_id=$idA") === 1);
 check('lupakan skill', ask($a, (new Packet(14003))->wInt($skill)->wByte(0), 14003)->byte() === 0 && $one("SELECT COUNT(*) FROM skills WHERE actor_id=$idA") === 0);
-check('bantuan', ($r = ask($a, (new Packet(16005))->wInt(0), 16005))->int() === 0 && $r->str() === 'Bantuan' && $r->byte() > 3);
+check('bantuan', ($r = ask($a, (new Packet(16005))->wInt(0), 16005))->int() === 0 && $r->str() === 'Help' && $r->byte() > 3);
 
 // menu yang belum ada tetap dijawab supaya layar tidak beku
 foreach ([15506 => 0, 11024 => 255, 13523 => 255, 11020 => 0, 14512 => 0, 15503 => 0, 11519 => 255, 13002 => 255, 15034 => 255] as $kind => $first) {

@@ -44,6 +44,7 @@ pub fn open(path: &str) -> Result<Connection> {
         }
     }
     lift_low_ids(&db)?;
+    english_pet_names(&db)?;
     Ok(db)
 }
 
@@ -61,6 +62,28 @@ fn lift_low_ids(db: &Connection) -> Result<()> {
         run(db, "UPDATE actors SET id=? WHERE id=?", [new, id])?;
     }
     Ok(change.commit()?)
+}
+/// Nama bawaan pet sebelum 1.2.0 (bahasa Indonesia) -> bahasa Inggris. Nama buatan pemain tidak disentuh.
+const OLD_PET_NAMES: [(&str, &str); 13] = [
+    ("Elang Perang", "War Eagle"),
+    ("Anjing Pembu", "Hound"),
+    ("Kucing Pembu", "Hunting Cat"),
+    ("Pelayan Imut", "Cute Maid"),
+    ("Peri Sihir", "Magic Fairy"),
+    ("Roh Api", "Fire Spirit"),
+    ("Roh Es", "Ice Spirit"),
+    ("Beruang Peta", "Bear Warrior"),
+    ("Serigala Sal", "Snow Hound"),
+    ("Ksatria Bert", "Masked Rider"),
+    ("Naga Biru Ke", "Azure Dragon"),
+    ("Rubah Ekor S", "Sky Fox"),
+    ("Penguasa Ele", "Element Lord"),
+];
+fn english_pet_names(db: &Connection) -> Result<()> {
+    for (old, new) in OLD_PET_NAMES {
+        run(db, "UPDATE pets SET name=? WHERE name=?", [new, old])?;
+    }
+    Ok(())
 }
 /// Tabel milik karakter.
 const OWNED: [&str; 7] = ["items", "quests", "skills", "pets", "dungeon_runs", "mails", "relations"];

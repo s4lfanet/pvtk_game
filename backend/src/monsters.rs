@@ -9,10 +9,10 @@ pub const HUMANS: [(i64, i64); 15] = [(7, 223), (8, 220), (9, 215), (33, 219), (
 /// Pembantu pemain: ID, nama, sprite battle, level, HP, serangan; angka buatan sendiri.
 /// Teks quest asli di APK: Zhenni ikut melawan 4 Prajurit Xieling.
 pub const FIGHTERS: [(i64, &str, i64, i64, i64, i64, i64); 4] = [
-    (22, "珍妮 Zhenni", 416, 11, 520, 34, 48), // versi lebih kuat untuk peta lanjutan
-    (23, "紫嫣 Ziyan", 419, 11, 480, 32, 45),
-    (21, "紫嫣 Ziyan", 419, 6, 260, 14, 22),
-    (20, "珍妮 Zhenni", 416, 8, 320, 20, 30),
+    (22, "Jenny", 416, 11, 520, 34, 48), // versi lebih kuat untuk peta lanjutan
+    (23, "Ziyan", 419, 11, 480, 32, 45),
+    (21, "Ziyan", 419, 6, 260, 14, 22),
+    (20, "Jenny", 416, 8, 320, 20, 30),
 ];
 pub const CHIEF: i64 = 6;
 pub const ELDER: i64 = 31;
@@ -33,11 +33,11 @@ fn teaches(npc: i64) -> i64 {
 }
 fn sells(npc: i64) -> (i64, &'static str) {
     match npc {
-        19 => (gear::WEAPON_SHOP, "Beli senjata"),
-        25 => (gear::ARMOR_SHOP, "Beli baju dan cincin"),
-        26 => (items::PET_SHOP, "Beli telur dan batu pet"),
-        29 => (10008, "Buka gudang"), // nomor khusus: klien membuka layar gudang
-        _ => (items::GENERAL_SHOP, "Beli ramuan"),
+        19 => (gear::WEAPON_SHOP, "Buy weapons"),
+        25 => (gear::ARMOR_SHOP, "Buy armor and rings"),
+        26 => (items::PET_SHOP, "Buy pet eggs and stones"),
+        29 => (10008, "Open warehouse"), // nomor khusus: klien membuka layar gudang
+        _ => (items::GENERAL_SHOP, "Buy potions"),
     }
 }
 /// Tempat musuh di arena (barisan depan).
@@ -55,13 +55,13 @@ const PORTALS: [i64; 7] = [12, 23, 24, 35, 36, 43, 53];
 /// Tujuan portal: peta, x, y, teks; Xuan Jie mengantar faksi Timur ke Yingke Dian.
 fn destination(npc: i64, east: bool) -> (i64, i64, i64, &'static str) {
     match npc {
-        12 if east => (HALL, START.0, START.1, "Pergi ke Yingke Dian"),
-        12 => (GATE, 14, 6, "Pergi ke Cunkou"),
-        24 => (FOREST, 13, 5, "Pergi ke Fengshu Lin"),
-        35 => (SQUARE, 13, 5, "Pergi ke Shenjian Guangchang"),
-        43 => (GATE, 17, 31, "Kembali ke Cunkou"),
-        53 => (HALL, 16, 31, "Kembali ke Yingke Dian"),
-        _ => (VILLAGE, 5, 31, "Kembali ke Shijie Cun"),
+        12 if east => (HALL, START.0, START.1, "Go to the Guest Hall"),
+        12 => (GATE, 14, 6, "Go to the Village Gate"),
+        24 => (FOREST, 13, 5, "Go to Maple Forest"),
+        35 => (SQUARE, 13, 5, "Go to Divine Sword Square"),
+        43 => (GATE, 17, 31, "Back to the Village Gate"),
+        53 => (HALL, 16, 31, "Back to the Guest Hall"),
+        _ => (VILLAGE, 5, 31, "Back to World Village"),
     }
 }
 
@@ -110,7 +110,7 @@ pub fn npc_bytes(d: &Data, map: i64, signs: &HashMap<i64, i64>, newbie: bool, ea
         d.npc.iter().filter(|(id, n)| n.map == map && (n.kind != 7 || skills::taught(teaches(**id), east))).map(|(id, n)| (*id, n.clone())).collect();
     if d.open_dungeon(map).is_some() {
         let (x, y) = world::exit(d, map);
-        people.push((EXIT, crate::data::Npc { map, name: "城市守卫 Penjaga Kota".into(), x, y, kind: 3, talk: "Mau keluar dari dungeon?".into() }));
+        people.push((EXIT, crate::data::Npc { map, name: "City Guard".into(), x, y, kind: 3, talk: "Leave the dungeon?".into() }));
     }
     let spawns: Vec<_> = d.spawns(map).iter().filter_map(|s| Some((s, d.monster.get(&d.group.get(&s.group)?.monster)?))).collect();
     let mut b = Out::default();
@@ -132,10 +132,10 @@ pub fn npc_bytes(d: &Data, map: i64, signs: &HashMap<i64, i64>, newbie: bool, ea
                 b.utf(offer).s(shop);
             }
             7 => {
-                b.utf(if *id == PET_TRAINER { "Latih skill pet" } else { "Belajar skill" }).s(teaches(*id));
+                b.utf(if *id == PET_TRAINER { "Train pet skills" } else { "Learn skills" }).s(teaches(*id));
             }
             3 => {
-                let (to, x, y, label) = if *id == EXIT { (VILLAGE, START.0, START.1, "Keluar ke desa") } else { destination(*id, east) };
+                let (to, x, y, label) = if *id == EXIT { (VILLAGE, START.0, START.1, "Exit to village") } else { destination(*id, east) };
                 b.utf(label).s(to).b(x).b(y);
             }
             5 => {

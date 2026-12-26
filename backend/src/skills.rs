@@ -70,7 +70,7 @@ impl Core<'_> {
         let mut out = Out::new(14001);
         out.s(shop);
         if !taught(shop, a.east()) {
-            out.b(-1).t("Guru ini tidak mengajar faksimu");
+            out.b(-1).t("This mentor does not teach your faction");
             return Ok(out);
         }
         let have = self.learned(a.id)?;
@@ -85,9 +85,9 @@ impl Core<'_> {
     /// 14003 lupakan skill, 14006 turunkan satu level; poin skill kembali, uangnya tidak.
     pub fn forget_skill(self, a: &Actor, kind: u16, id: i64, owner: i64) -> Result<Out> {
         if owner != 0 {
-            return Ok(Out::fail(kind, "Skill pet belum bisa dilupakan"));
+            return Ok(Out::fail(kind, "Pet skills cannot be forgotten yet"));
         }
-        let Some(have) = self.learned(a.id)?.get(&id).copied() else { return Ok(Out::fail(kind, "Skill tidak ditemukan")) };
+        let Some(have) = self.learned(a.id)?.get(&id).copied() else { return Ok(Out::fail(kind, "Skill not found")) };
         let left = if kind == 14006 { have - 1 } else { 0 };
         if left > 0 {
             db::run(self.db, "UPDATE skills SET level=? WHERE actor_id=? AND skill_id=?", [left, a.id, id])?;
@@ -107,18 +107,18 @@ impl Core<'_> {
         let fail = |why: String| Ok(Out::fail(14002, why));
         let have = self.learned(a.id)?.get(&id).copied().unwrap_or(0);
         let Some(s) = self.data.skill.get(&id).filter(|s| s.family == shop && taught(shop, a.east()) && level == have + 1 && level <= MAX_LEVEL) else {
-            return fail("Skill ini tidak bisa dipelajari".into());
+            return fail("This skill cannot be learned".into());
         };
         if a.level < need(s, level) {
-            return fail(format!("Butuh karakter level {}", need(s, level)));
+            return fail(format!("Requires character level {}", need(s, level)));
         }
         let points = self.skill_points(a.id, a.level)? - sp(level);
         if points < 0 {
-            return fail(format!("Poin skill kurang. Naik level memberi {SP_PER_LEVEL} poin"));
+            return fail(format!("Not enough skill points. Each level gives {SP_PER_LEVEL} points"));
         }
         let money = a.money - price(level);
         if money < 0 {
-            return fail("Uang tidak cukup".into());
+            return fail("Not enough money".into());
         }
         let change = self.db.unchecked_transaction()?;
         db::run(self.db, "UPDATE actors SET money=? WHERE id=?", [money, a.id])?;

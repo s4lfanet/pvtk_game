@@ -138,7 +138,7 @@ impl Core<'_> {
         let state = self.quest_state(a)?;
         let able = self.data.quest.get(&id).is_some_and(|q| q.giver == npc && !state.contains_key(&id) && a.level >= q.level && open_to(q, a.east()) && ready(&state, q));
         if !able {
-            return Ok(Out::refuse(14502, 1, "Quest belum bisa diambil"));
+            return Ok(Out::refuse(14502, 1, "You cannot take this quest yet"));
         }
         db::run(self.db, "INSERT INTO quests(actor_id, quest_id) VALUES(?,?)", [a.id, id])?;
         let mut out = Out::new(14502);
@@ -157,11 +157,11 @@ impl Core<'_> {
     pub fn submit_quest(self, a: &Actor, npc: i64, id: i64) -> Result<Out> {
         let progress = self.quest_state(a)?.get(&id).copied();
         let (Some(q), Some(_)) = (self.data.quest.get(&id), progress.filter(|s| !s.done && self.data.quest.get(&id).is_some_and(|q| q.target == npc && hunted(q, s.kills)))) else {
-            return Ok(Out::refuse(14503, 1, "Quest belum selesai"));
+            return Ok(Out::refuse(14503, 1, "The quest is not finished"));
         };
         let gifts = self.quest_gifts(q, a.job);
         if self.free_count(a.id)? < gifts.len() as i64 {
-            return Ok(Out::refuse(14503, 1, format!("Tas penuh, kosongkan {} tempat dulu", gifts.len())));
+            return Ok(Out::refuse(14503, 1, format!("Bag is full, free {} slots first", gifts.len())));
         }
         let gain = self.data.high_exp(q.exp, a.level);
         let (level, exp, up) = stats::grow(a.level, a.exp + gain, stats::MAX_LEVEL);
@@ -202,7 +202,7 @@ impl Core<'_> {
         }
         let goal = goal.or_else(|| self.data.npc.get(&npc).filter(|n| n.kind == 0).map(|n| (n.map, n.x, n.y)));
         let Some((hops, (_, x, y))) = goal.and_then(|g| Some((monsters::path(self.data, a.map, g.0, a.east())?, g))) else {
-            return Ok(Out::fail(10518, "Tujuan tidak ditemukan"));
+            return Ok(Out::fail(10518, "Destination not found"));
         };
         let mut out = Out::new(10518);
         out.b(0).b(hops.len() as i64);

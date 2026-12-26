@@ -8,7 +8,7 @@ pub const RING: i64 = 9;
 pub const MOUNT: i64 = 11;
 pub const WEAPON_SHOP: i64 = 2;
 pub const ARMOR_SHOP: i64 = 3;
-const CLASSES: [&str; 6] = ["Semua", "Swordsman", "Taoist", "Warrior", "Mage", "Taoist dan Mage"];
+const CLASSES: [&str; 6] = ["All", "Swordsman", "Taoist", "Warrior", "Mage", "Taoist and Mage"];
 const LEFT: i64 = 8; // tempat senjata
 const RIGHT: i64 = 10;
 const TWO_HANDS: [i64; 7] = [14, 16, 18, 19, 20, 22, 23];
@@ -68,7 +68,7 @@ fn needs(g: &Equip) -> [i64; 5] {
 pub fn write_attributes(p: &mut Out, id: i64, g: &Equip) {
     let weapon = is_weapon(g.kind);
     let (attack, hit) = strike(g.kind);
-    let suits = if g.job == 0 { "Cocok untuk semua kelas".to_owned() } else { format!("Cocok untuk {}", CLASSES.get(g.job as usize).unwrap_or(&"?")) };
+    let suits = if g.job == 0 { "For all classes".to_owned() } else { format!("For {}", CLASSES.get(g.job as usize).unwrap_or(&"?")) };
     p.b(g.kind).s(id).t(&g.name).b(g.icon).t(&suits)
         .b(g.grade).b(0).b(1) // kualitas, ikat, tumpukan
         .s(g.look).s(0).b(200) // gambar, masa berlaku, daya tahan

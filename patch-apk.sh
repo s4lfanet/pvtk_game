@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Arahkan APK ke VPS. Butuh: java, apktool.jar (env APKTOOL), zipalign, apksigner.
+# Arahkan APK ke VPS. Butuh: python3 + Pillow, java, apktool.jar (env APKTOOL), zipalign, apksigner.
 # Pakai: APKTOOL=apktool.jar ./patch-apk.sh PVTK_English.apk <IP-atau-domain>
 # Musik latar (opsional): MUSIK=<folder berisi main.mp3, city.mp3, wild.mp3, att.mp3>
 set -euo pipefail
@@ -14,13 +14,21 @@ sed -i "s/\"123\.30\.142\.219\"/\"$HOST\"/g" "${FILES[@]}"
 : > "$W/app/assets/report_url.txt"   # matikan kirim teks ke pihak ketiga
 : > "$W/app/assets/ota_url.txt"      # matikan OTA pihak ketiga
 sed -i 's/ android:debuggable="true"//' "$W/app/AndroidManifest.xml"
+PIP="$W/app/smali/com/lori/app/PipActivity.smali"
+# pasang panggilan di awal PipActivity.onCreate
+kait() { sed -i '/^\.method protected onCreate(Landroid\/os\/Bundle;)V/,/^\.end method/ s|^    \.prologue$|&\n    invoke-static/range {p0 .. p0}, '"$1"'\n|' "$PIP"; grep -qF "$1" "$PIP" || { echo "Titik pasang tidak ditemukan: $1"; exit 1; }; }
+
+# Potret pet: dibuat dari sprite APK itu sendiri (butuh python3 + Pillow).
+python3 "$(dirname "$0")/alat/buat-potret.py" "$APK" "$W/app/assets/potret"
+mkdir -p "$W/app/smali/pvtk"
+cp "$(dirname "$0")/potret/Potret.smali" "$W/app/smali/pvtk/"
+kait 'Lpvtk/Potret;->pasang(Landroid/content/Context;)V'
+
 if [ -n "${MUSIK:-}" ]; then
   mkdir -p "$W/app/assets/music" "$W/app/smali/pvtk"
   cp "$MUSIK"/{main,city,wild,att}.mp3 "$W/app/assets/music/"
   cp "$(dirname "$0")/musik/Musik.smali" "$W/app/smali/pvtk/"
-  PIP="$W/app/smali/com/lori/app/PipActivity.smali"
-  sed -i '/^\.method protected onCreate(Landroid\/os\/Bundle;)V/,/^\.end method/ s|^    \.prologue$|&\n    invoke-static/range {p0 .. p0}, Lpvtk/Musik;->mulai(Landroid/app/Activity;)V\n|' "$PIP"
-  grep -q 'Lpvtk/Musik;->mulai' "$PIP" || { echo "Titik pasang musik tidak ditemukan"; exit 1; }
+  kait 'Lpvtk/Musik;->mulai(Landroid/app/Activity;)V'
   sed -i 's/^doNotCompress:$/&\n- mp3/' "$W/app/apktool.yml"   # openFd butuh file tanpa kompresi
 fi
 java -jar "$APKTOOL" b -q -o "$W/unsigned.apk" "$W/app"

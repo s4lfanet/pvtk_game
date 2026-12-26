@@ -80,7 +80,7 @@ impl Game {
             5003 => return self.tourist(c).map(Some),
             5007 => return Ok(Some(self.server_list())),
             5008 => return Ok(Some(ok(5008))),
-            5009..=5011 => return Ok(Some(Out::fail(p.kind, "Reset password lewat admin server"))),
+            5009..=5011 => return Ok(Some(Out::fail(p.kind, "Ask the server admin to reset your password"))),
             1 => return self.enter_line(p, c).map(Some),
             3 => { // keluar: 1 ke daftar karakter, 3 menutup game
                 let mode = p.byte()?;
@@ -155,7 +155,7 @@ impl Game {
             12004 => {
                 let shop = p.short()?;
                 if !(items::GENERAL_SHOP..=items::PET_SHOP).contains(&shop) {
-                    return Ok(Some(Out::refuse(12004, 1, "Toko belum tersedia")));
+                    return Ok(Some(Out::refuse(12004, 1, "Shop not available yet")));
                 }
                 let mut out = Out::new(12004);
                 items::write_shop(&mut out, &self.data, shop, a.job);
@@ -204,7 +204,7 @@ impl Game {
             12018 => {
                 let put = p.byte()? == 1;
                 let done = self.core().store_move(a.id, put, p.short()?)?;
-                Ok(Some(if done { ok(12018) } else { Out::fail(12018, if put { "Gudang penuh atau barang tidak ada" } else { "Tas penuh atau barang tidak ada" }) }))
+                Ok(Some(if done { ok(12018) } else { Out::fail(12018, if put { "Warehouse is full or item is missing" } else { "Bag is full or item is missing" }) }))
             }
             14003 | 14006 => self.core().forget_skill(&a, p.kind, p.int()?, p.byte()?).map(Some),
             16005 => Ok(Some(help::page())),
@@ -222,7 +222,7 @@ impl Game {
     fn enter_world(&mut self, p: &mut In, account: i64, c: &mut Conn) -> Result<Out> {
         let id = p.int()?;
         let mine = db::number(&self.db, "SELECT COUNT(*) FROM actors WHERE id=? AND account_id=? AND delete_at=0", [id, account])? > 0;
-        let Some(a) = Actor::load(&self.db, id)?.filter(|_| mine) else { return Ok(Out::refuse(2, 1, "Karakter tidak ditemukan")) };
+        let Some(a) = Actor::load(&self.db, id)?.filter(|_| mine) else { return Ok(Out::refuse(2, 1, "Character not found")) };
         c.actor = Some(id);
         // peta milik faksi lain, atau posisi lama kini tertutup
         if !world::allowed(a.map, a.east()) || !world::can_walk(&self.data, a.map, a.gx, a.gy) {
@@ -324,7 +324,7 @@ impl Game {
     /// Pindah peta lewat portal (10506). Posisi tiba ditentukan server.
     fn jump_map(&mut self, p: &mut In, a: &Actor, c: &Conn) -> Reply {
         let to = p.short()?;
-        let Some(hop) = monsters::portal(&self.data, a.map, to, a.east()) else { return Ok(Some(Out::fail(10506, "Tidak bisa pindah ke sana"))) };
+        let Some(hop) = monsters::portal(&self.data, a.map, to, a.east()) else { return Ok(Some(Out::fail(10506, "You cannot go there"))) };
         if let Some(why) = self.dungeon_closed(a, hop.map)? {
             return Ok(Some(Out::fail(10506, why)));
         }
@@ -344,12 +344,12 @@ impl Game {
     fn dungeon_closed(&self, a: &Actor, map: i64) -> Result<Option<String>> {
         let Some(d) = self.data.open_dungeon(map) else { return Ok(None) };
         if a.level < d.level {
-            return Ok(Some(format!("Dungeon ini butuh level {}", d.level)));
+            return Ok(Some(format!("This dungeon requires level {}", d.level)));
         }
         const TODAY: &str = "date('now','+7 hours')"; // pergantian hari waktu Jakarta
         let runs = db::number(&self.db, &format!("SELECT runs FROM dungeon_runs WHERE actor_id=? AND map=? AND day={TODAY}"), [a.id, map])?;
         if d.limit > 0 && runs >= d.limit {
-            return Ok(Some(format!("Jatah masuk hari ini habis ({} kali)", d.limit)));
+            return Ok(Some(format!("No entries left today (limit {})", d.limit)));
         }
         db::run(&self.db, &format!("INSERT OR REPLACE INTO dungeon_runs(actor_id, map, day, runs) VALUES(?,?,{TODAY},?)"), [a.id, map, runs + 1])?;
         Ok(None)
@@ -359,7 +359,7 @@ impl Game {
 
     /// Pertarungan dihitung di klien; server hanya memeriksa hal dasar (ada awal battle, durasi wajar, grup dikenal) lalu memberi hadiah.
     fn battle_end(&mut self, p: &mut In, c: &mut Conn) -> Reply {
-        let (Some(actor), Some(started)) = (c.actor, c.battle.take()) else { return Ok(Some(Out::fail(12502, "Battle tidak valid"))) };
+        let (Some(actor), Some(started)) = (c.actor, c.battle.take()) else { return Ok(Some(Out::fail(12502, "Invalid battle"))) };
         p.int()?; // HP awal
         p.int()?; // MP awal
         let hp = p.int()?;
@@ -368,7 +368,7 @@ impl Game {
         let group = p.short()?;
         self.use_in_battle(p, actor)?;
         let found = self.data.group.get(&group).and_then(|g| Some((g, self.data.monster.get(&g.monster)?)));
-        let Some((g, m)) = found.filter(|_| started.elapsed().as_secs_f64() >= 1.0) else { return Ok(Some(Out::fail(12502, "Battle ditolak"))) };
+        let Some((g, m)) = found.filter(|_| started.elapsed().as_secs_f64() >= 1.0) else { return Ok(Some(Out::fail(12502, "Battle rejected"))) };
         let a = Actor::load(&self.db, actor)?.ok_or_else(|| anyhow!("karakter {actor} hilang"))?;
         // buff, mercenary, pindah peta, buff negara
         let tail = |o: &mut Out| { o.b(1).b(0).b(0).b(1); };
@@ -454,7 +454,7 @@ impl Game {
             }
             _ => None,
         };
-        let Some(pet) = pet else { return Ok(Out::fail(15512, "Pet tidak ditemukan")) };
+        let Some(pet) = pet else { return Ok(Out::fail(15512, "Pet not found")) };
         let mut out = ok(15512);
         pet.write_detail(&mut out, &self.data);
         Ok(out)
@@ -512,14 +512,14 @@ impl Game {
             out.b(wait);
             out
         } else {
-            Out::fail(12001, "Barang tidak bisa dipakai")
+            Out::fail(12001, "This item cannot be used")
         }))
     }
     /// 12016: rincian barang, misalnya hadiah quest yang diketuk.
     fn item_info(&self, p: &mut In) -> Result<Out> {
         let id = p.int()?;
         if !self.data.goods.contains_key(&id) {
-            return Ok(Out::fail(12016, "Barang tidak dikenal"));
+            return Ok(Out::fail(12016, "Unknown item"));
         }
         let mut out = ok(12016);
         items::write_attributes(&mut out, &self.data, id);
@@ -532,7 +532,7 @@ impl Game {
         let pet = core.pet(a.id, p.short()?)?;
         p.byte()?; // flag upgrade
         let count = if action == 8 { p.int()? } else { 1 };
-        let Some(pet) = pet.filter(|_| (1..=row.count).contains(&count)) else { return Ok(Out::fail(12001, "Pilih pet dulu")) };
+        let Some(pet) = pet.filter(|_| (1..=row.count).contains(&count)) else { return Ok(Out::fail(12001, "Choose a pet first")) };
         let mut out = Out::new(12001);
         out.b(wait);
         let change = self.db.unchecked_transaction()?;
@@ -547,7 +547,7 @@ impl Game {
             _ => 0,
         };
         if used == 0 {
-            return Ok(Out::fail(12001, "Pet sudah setara dengan levelmu"));
+            return Ok(Out::fail(12001, "Your pet is already at your level"));
         }
         core.remove(a.id, row.slot, used)?;
         change.commit()?;
@@ -576,7 +576,7 @@ impl Game {
             _ => false,
         };
         if !done {
-            return Ok(Out::fail(12001, "Pet tidak bisa diproses, periksa isi tas"));
+            return Ok(Out::fail(12001, "Cannot process the pet, check your bag"));
         }
         let brief = core.pet_brief(a.id)?;
         self.social.pet_changed(c.link.id, brief);
@@ -588,14 +588,14 @@ impl Game {
         match p.kind {
             12022 => {
                 let (number, agree) = (p.byte()?, p.byte()? != 0);
-                Ok(if agree && core.confirm_talent(a.id, number)? { ok(12022) } else { Out::fail(12022, "Tidak ada bakat yang menunggu") })
+                Ok(if agree && core.confirm_talent(a.id, number)? { ok(12022) } else { Out::fail(12022, "No talent is waiting") })
             }
             14004 | 14005 => {
                 let done = p.byte()? != 1 || core.auto_skill(a.id, p.int()?, p.kind == 14004)?;
-                Ok(if done { ok(p.kind) } else { Out::fail(p.kind, "Skill pet tidak ditemukan") })
+                Ok(if done { ok(p.kind) } else { Out::fail(p.kind, "Pet skill not found") })
             }
             15502 => {
-                let Some(pet) = core.pet(a.id, p.short()?)? else { return Ok(Out::fail(15502, "Pet tidak ditemukan")) };
+                let Some(pet) = core.pet(a.id, p.short()?)? else { return Ok(Out::fail(15502, "Pet not found")) };
                 let mut out = ok(15502);
                 pet.write_detail(&mut out, &self.data);
                 Ok(out)
@@ -603,7 +603,7 @@ impl Game {
             _ => {
                 let slot = p.short()?;
                 if !core.rename_pet(a.id, slot, trim(&p.str()?))? {
-                    return Ok(Out::fail(15511, "Nama pet 1-12 huruf"));
+                    return Ok(Out::fail(15511, "Pet name must be 1-12 characters"));
                 }
                 if slot == pets::ACTIVE {
                     let brief = core.pet_brief(a.id)?;
@@ -618,17 +618,17 @@ impl Game {
     fn buy(&self, p: &mut In, a: &Actor) -> Result<Out> {
         let fail = |why: String| Ok(Out::fail(12005, why));
         let (shop, id, count) = (p.short()?, p.int()?, p.byte()?);
-        let Some(good) = self.data.goods.get(&id).filter(|g| shop >= 1 && g.shop == shop && (1..=99).contains(&count)) else { return fail("Pembelian tidak valid".into()) };
+        let Some(good) = self.data.goods.get(&id).filter(|g| shop >= 1 && g.shop == shop && (1..=99).contains(&count)) else { return fail("Invalid purchase".into()) };
         if count > good.stack {
-            return fail(format!("Beli paling banyak {} sekaligus", good.stack));
+            return fail(format!("You can buy at most {} at once", good.stack));
         }
         let left = a.money - good.price * count;
         if left < 0 {
-            return fail("Silver tidak cukup".into());
+            return fail("Not enough silver".into());
         }
         let change = self.db.unchecked_transaction()?;
         if !self.core().add(a.id, id, count)? {
-            return fail("Tas penuh".into());
+            return fail("Bag is full".into());
         }
         db::run(&self.db, "UPDATE actors SET money=? WHERE id=?", [left, a.id])?;
         change.commit()?;
@@ -642,7 +642,7 @@ impl Game {
         let price = self.data.goods.get(&id).map_or(0, |g| g.price);
         let mine = slot >= items::FIRST_SLOT && price > 0 && self.core().stack(a.id, slot)?.is_some_and(|s| s.id == id);
         if !mine || !self.core().remove(a.id, slot, count)? {
-            return Ok(Out::fail(12006, "Barang tidak bisa dijual"));
+            return Ok(Out::fail(12006, "This item cannot be sold"));
         }
         let money = a.money + price / 4 * count;
         db::run(&self.db, "UPDATE actors SET money=? WHERE id=?", [money, a.id])?;
@@ -656,16 +656,16 @@ impl Game {
         for _ in 0..p.byte()? {
             let (id, change) = (p.short()?, p.int()?);
             let Some(added) = usize::try_from(id - 6).ok().and_then(|i| a.added.get_mut(i)).filter(|_| change.abs() <= 1000) else {
-                return Ok(Out::fail(11003, "Atribut tidak dikenal"));
+                return Ok(Out::fail(11003, "Unknown attribute"));
             };
             *added += change;
             free -= change;
         }
         if a.added.iter().any(|v| *v < 0) {
-            return Ok(Out::fail(11003, "Atribut dasar tidak bisa dikurangi"));
+            return Ok(Out::fail(11003, "Base attributes cannot be reduced"));
         }
         if free < 0 {
-            return Ok(Out::fail(11003, "Poin atribut kurang"));
+            return Ok(Out::fail(11003, "Not enough attribute points"));
         }
         let [str, con, agi, int, wis] = a.added;
         db::run(&self.db, "UPDATE actors SET add_str=?, add_con=?, add_agi=?, add_int=?, add_wis=? WHERE id=?", [str, con, agi, int, wis, a.id])?;
@@ -701,15 +701,15 @@ impl Game {
     }
     fn register(&self, p: &mut In) -> Result<Out> {
         if !self.register_open() {
-            return Ok(Out::fail(5001, "Registrasi ditutup, minta akun ke admin"));
+            return Ok(Out::fail(5001, "Registration is closed, ask the admin for an account"));
         }
         let (user, pass) = (p.str()?, p.str()?);
         let user = trim(&user);
         if !username_ok(user) || pass.len() < 4 {
-            return Ok(Out::fail(5001, "Username 4-20 huruf/angka, password minimal 4"));
+            return Ok(Out::fail(5001, "Username 4-20 letters/digits, password at least 4"));
         }
         if db::number(&self.db, "SELECT COUNT(*) FROM accounts WHERE username=?", [user])? > 0 {
-            return Ok(Out::fail(5001, "Username sudah dipakai"));
+            return Ok(Out::fail(5001, "Username is already taken"));
         }
         db::run(&self.db, "INSERT INTO accounts(username,password) VALUES(?,?)", [user, &hash(&pass)?])?;
         Ok(ok(5001))
@@ -719,12 +719,12 @@ impl Game {
         self.failed.retain(|_, (_, since)| now() - *since <= 600);
         let (n, since) = self.failed.get(&c.ip).copied().unwrap_or((0, now()));
         if n >= 10 {
-            return Ok(Out::fail(5002, "Terlalu banyak percobaan, coba lagi 10 menit"));
+            return Ok(Out::fail(5002, "Too many attempts, try again in 10 minutes"));
         }
         let account = db::one(&self.db, "SELECT id, password FROM accounts WHERE username=?", [trim(&user)], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?;
         let Some((id, _)) = account.filter(|(_, h)| verify(&pass, h)) else {
             self.failed.insert(c.ip.clone(), (n + 1, since));
-            return Ok(Out::fail(5002, "Username atau password salah"));
+            return Ok(Out::fail(5002, "Wrong username or password"));
         };
         let sid = self.new_session(id, c);
         let mut out = ok(5002);
@@ -743,7 +743,7 @@ impl Game {
     fn enter_line(&self, p: &mut In, c: &mut Conn) -> Result<Out> {
         let (ukey, sid) = (p.long()?, p.int()?);
         if self.sessions.get(&sid) != Some(&ukey) {
-            return Ok(Out::fail(1, "Sesi tidak valid, silakan login ulang"));
+            return Ok(Out::fail(1, "Session expired, please log in again"));
         }
         c.account = Some(ukey);
         Ok(ok(1))
@@ -751,7 +751,7 @@ impl Game {
     /// "Main tanpa akun": hanya bila registrasi dibuka.
     fn tourist(&mut self, c: &mut Conn) -> Result<Out> {
         if !self.register_open() {
-            return Ok(Out::fail(5003, "Mode tamu ditutup, minta akun ke admin"));
+            return Ok(Out::fail(5003, "Guest mode is closed, ask the admin for an account"));
         }
         let (user, pass) = (format!("tamu{}", rand::rng().random_range(100_000..=999_999)), random_hex(4));
         db::run(&self.db, "INSERT INTO accounts(username,password) VALUES(?,?)", [&user, &hash(&pass)?])?;
@@ -785,9 +785,9 @@ impl Game {
         let sex = p.byte()?;
         p.byte()?;
         if self.actor_count(account)? > 0 {
-            return Ok(Out::fail(10005, "Akun tamu sudah punya karakter"));
+            return Ok(Out::fail(10005, "The guest account already has a character"));
         }
-        let name = format!("Tamu{}", rand::rng().random_range(10_000..=99_999));
+        let name = format!("Guest{}", rand::rng().random_range(10_000..=99_999));
         db::run(&self.db, "INSERT INTO actors(id,account_id,name,sex,race,job,icon1,icon2,icon3,money) VALUES((SELECT MAX(1000,COALESCE(MAX(id),0))+1 FROM actors),?,?,?,0,0,0,0,0,50)", (account, name, sex))?;
         let mut out = ok(10005);
         out.i(self.db.last_insert_rowid());
@@ -796,7 +796,7 @@ impl Game {
     fn delete_actor(&self, p: &mut In, account: i64) -> Result<Out> {
         let n = db::run(&self.db, "UPDATE actors SET delete_at=? WHERE id=? AND account_id=? AND delete_at=0", [now() + DELETE_DELAY_MIN * 60, p.int()?, account])?;
         if n == 0 {
-            return Ok(Out::refuse(10003, 1, "Karakter tidak bisa dihapus"));
+            return Ok(Out::refuse(10003, 1, "This character cannot be deleted"));
         }
         let mut out = ok(10003);
         out.s(DELETE_DELAY_MIN);
@@ -804,7 +804,7 @@ impl Game {
     }
     fn cancel_delete(&self, p: &mut In, account: i64) -> Result<Out> {
         let n = db::run(&self.db, "UPDATE actors SET delete_at=0 WHERE id=? AND account_id=? AND delete_at>?", [p.int()?, account, now()])?;
-        Ok(if n > 0 { ok(10004) } else { Out::refuse(10004, 1, "Karakter tidak bisa dipulihkan") })
+        Ok(if n > 0 { ok(10004) } else { Out::refuse(10004, 1, "This character cannot be restored") })
     }
     fn write_actor(&self, out: &mut Out, a: &Actor) {
         out.i(a.id).t(&a.name).b(a.sex).b(a.race).b(a.job).b(a.level).b(0).t("Start").i(a.icon[0]).i(a.icon[1]).i(a.icon[2])
@@ -832,10 +832,10 @@ impl Game {
         let name = p.str()?;
         let name = trim(&name);
         if self.actor_count(account)? >= MAX_ACTORS {
-            return Ok(Out::fail(10002, "Slot karakter penuh"));
+            return Ok(Out::fail(10002, "No free character slot"));
         }
         if !(2..=12).contains(&name.chars().count()) || db::number(&self.db, "SELECT COUNT(*) FROM actors WHERE name=?", [name])? > 0 {
-            return Ok(Out::fail(10002, "Nama tidak valid atau sudah dipakai"));
+            return Ok(Out::fail(10002, "Name is invalid or already taken"));
         }
         db::run(&self.db, "INSERT INTO actors(id,account_id,name,sex,race,job,icon1,icon2,icon3,money) VALUES((SELECT MAX(1000,COALESCE(MAX(id),0))+1 FROM actors),?,?,?,?,?,?,?,?,50)", (account, name, sex, race, job, i1, i2, i3))?;
         let a = Actor::load(&self.db, self.db.last_insert_rowid())?.ok_or_else(|| anyhow!("karakter baru hilang"))?;

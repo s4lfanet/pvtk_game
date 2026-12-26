@@ -1,7 +1,7 @@
 //! Fitur yang belum ada di server. Klien membekukan layar sampai 90 detik bila permintaannya tidak dijawab, jadi setiap permintaan dijawab "kosong" atau "belum tersedia" dalam bentuk yang dibaca layar itu.
 use crate::packet::Out;
 
-const WHY: &str = "Fitur ini belum tersedia";
+const WHY: &str = "This feature is not available yet";
 
 /// @return None bila klien tidak menunggu balasan
 pub fn reply(kind: u16) -> Option<Out> {

@@ -9,11 +9,11 @@ const MAX_RELATIONS: i64 = 100;
 /// ID, judul, kolom kedua, nilai kolom kedua, urutan
 const RANKS: [(i64, &str, &str, &str); 4] = [
     (1, "Level", "Level", "a.level"),
-    (2, "Kekayaan", "Silver", "a.money"),
+    (2, "Wealth", "Silver", "a.money"),
     (3, "Petualang", "Quest", "(SELECT COUNT(*) FROM quests q WHERE q.actor_id=a.id AND q.done=1)"),
     (4, "Pet", "Level pet", "COALESCE((SELECT MAX(p.level) FROM pets p WHERE p.actor_id=a.id),0)"),
 ];
-const RANK_GROUPS: [(i64, &str); 5] = [(0, "Semua kelas"), (1, "Swordsman"), (2, "Taoist"), (3, "Warrior"), (4, "Mage")];
+const RANK_GROUPS: [(i64, &str); 5] = [(0, "All classes"), (1, "Swordsman"), (2, "Taoist"), (3, "Warrior"), (4, "Mage")];
 
 impl Core<'_> {
     pub fn relations(self, actor: i64, kind: i64) -> Result<HashSet<i64>> {
@@ -62,13 +62,13 @@ impl Core<'_> {
         };
         let fail = |why: &str| Ok(Out::fail(13530, why));
         if kind != FRIEND && kind != BLOCKED {
-            return fail("Fitur ini belum tersedia");
+            return fail("This feature is not available yet");
         }
         if id == a.id || Actor::load(self.db, id)?.is_none() {
-            return fail("Pemain tidak ditemukan");
+            return fail("Player not found");
         }
         if db::number(self.db, "SELECT COUNT(*) FROM relations WHERE actor_id=? AND kind=?", [a.id, kind])? >= MAX_RELATIONS {
-            return fail("Daftar sudah penuh");
+            return fail("The list is full");
         }
         // satu pemain hanya di satu daftar: teman atau diblokir
         db::run(self.db, "INSERT OR REPLACE INTO relations(actor_id, other, kind) VALUES(?,?,?)", [a.id, id, kind])?;
@@ -121,7 +121,7 @@ impl Core<'_> {
         let list = db::list(self.db, &format!("SELECT a.id, a.name, {value} AS v FROM actors a WHERE a.delete_at=0 AND a.job>0 AND (?1=0 OR a.job=?1) ORDER BY v DESC, a.level DESC, a.exp DESC, a.id LIMIT ?2 OFFSET ?3"),
             [group, size.min(total - (page - 1) * size).max(0), (page - 1) * size], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?)))?;
         let mut out = Out::new(13542);
-        out.s(total).b(2).t("Nama").t(column).b(list.len() as i64);
+        out.s(total).b(2).t("Name").t(column).b(list.len() as i64);
         for (i, (id, name, v)) in list.iter().enumerate() {
             out.b(0).i(*id).t(name).b(0).s((page - 1) * size + i as i64 + 1).b(2).t(name).t(&v.to_string()).b(0);
         }
@@ -132,7 +132,7 @@ impl Core<'_> {
         let (_, title, _, value) = RANKS.iter().find(|r| r.0 == kind).unwrap_or(&RANKS[0]);
         let place = db::number(self.db, &format!("SELECT n FROM (SELECT a.id, ROW_NUMBER() OVER (ORDER BY {value} DESC, a.level DESC, a.exp DESC, a.id) AS n FROM actors a WHERE a.delete_at=0 AND a.job>0) WHERE id=?"), [a.id])?;
         let mut out = Out::new(13543);
-        out.t(&format!("{title}: kamu peringkat {place}"));
+        out.t(&format!("{title}: your rank is {place}"));
         Ok(out)
     }
 }
