@@ -265,7 +265,7 @@ final class Quests
         $out->wByte(1)->wShort(0)->wInt(0)->wInt(0)             // tandai selesai, biaya
             ->wInt(0)->wInt($silver)->wInt($gain)->wByte($up);
         if ($up) {
-            $out->wInt($exp)->wInt(Stats::expMax($level))->wShort($up * Skills::SP_PER_LEVEL)->wByte(0);
+            $out->wInt($exp)->wInt(Stats::expMax($level))->wShort($up * Skills::SP_PER_LEVEL)->wByte($up * Stats::POINTS_PER_LEVEL);
         }
         return $out->wInt(0)->wByte(0)                          // magic exp, magic level
             ->wByte(0)->wByte(0)->wByte(0)                      // pet, barang hilang, barang baru

@@ -37,7 +37,7 @@ Cổng Làng (5 quest). Tombol Auto-Track jalan.
 NPC toko menjual ramuan HP kecil/besar dan MP. Karakter baru mulai dengan 50 silver.
 
 Tata peta, urutan persis quest, kalimat, dan angka monster buatan sendiri (nama NPC dan peta mengikuti teks di APK).
-Belum: chat negara/tim/aliansi, skill, perlengkapan, party, pembagian poin atribut.
+Belum: chat negara/tim/aliansi, perlengkapan, party.
 Opcode yang belum ditangani tercatat di `journalctl -u pvtk` sebagai [belum diimplementasi].
 
 Untuk pribadi dan teman dekat. Lalu lintas game tidak terenkripsi: pakai password khusus.

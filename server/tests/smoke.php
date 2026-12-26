@@ -139,6 +139,16 @@ file_put_contents(sys_get_temp_dir() . '/pvtk_belajar.bin', $r->encode());
 check('belajar Heroic Strike', $r->byte() === 0 && $r->int() === 632 && $r->int() >= 15);
 check('biaya skill dipotong', $uang() === $sebelum - 40);
 check('skill level tinggi ditolak', $belajar(628, 1)->byte() === 255);
+// --- poin atribut (karakter sudah naik level lewat quest desa) ---
+$db = new PDO('sqlite:' . (getenv('PVTK_DB') ?: '/tmp/t.sqlite'));
+$punya = 3 * ((int)$db->query("SELECT level FROM actors WHERE id=$actor")->fetchColumn() - 1);
+$bagi = static fn(int $id, int $n) => call((new Packet(11003))->wByte(1)->wShort($id)->wInt($n));
+check('ada poin atribut', $punya >= 3);
+check('melebihi poin ditolak', $bagi(6, $punya + 1)->byte() !== 0);
+check('atribut dasar tidak bisa dikurangi', $bagi(7, -1)->byte() !== 0);
+$r = $bagi(6, 2);
+check('bagi 2 poin ke STR', $r->byte() === 0 && $r->short() === $punya - 2 && $r->int() > 0 && $r->int() > 0 && $r->short() === 17);
+check('tarik kembali 1 poin', ($r = $bagi(6, -1))->byte() === 0 && $r->short() === $punya - 1);
 $r = call((new Packet(10520))->wByte(2)->wShort(4006)->wShort(4016)->wByte(0));
 file_put_contents(sys_get_temp_dir() . '/pvtk_sprite.bin', $r->encode());
 check('sprite warga dikirim', $r->byte() === 0);

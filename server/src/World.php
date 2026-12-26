@@ -281,8 +281,8 @@ final class World
             ->wInt(-1)                                                   // tanpa negara
             ->wInt((int)$a['exp'])->wInt(Stats::expMax((int)$a['level']))
             ->wInt(Stats::hpMax($a))->wInt(Stats::mpMax($a))
-            ->wShort(0)->wInt($skillPoints);                             // cp, sp
-        foreach (Stats::attributes((int)$a['job']) as $value) {
+            ->wShort(Stats::points($a))->wInt($skillPoints);             // poin atribut, poin skill
+        foreach (Stats::attributes($a) as $value) {
             $out->wShort($value);                                        // str con agi int wis
         }
         $out->wInt(0)->wInt(0)->wInt((int)$a['money'])->wByte(20)->wByte(0); // uang x3, slot tas, gudang

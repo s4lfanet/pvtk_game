@@ -16,21 +16,39 @@ final class Stats
         4 => [6, 9, 8, 16, 11],   // Mage: intelligence
     ];
 
-    /** @return int[] str, con, agi, int, wis */
-    public static function attributes(int $job): array
+    public const POINTS_PER_LEVEL = 3;       // terlihat di video: naik level = poin atribut +3
+    /** Kolom poin yang sudah dibagikan; urutannya sama dengan ID atribut klien 6-10. */
+    public const ADDED = ['add_str', 'add_con', 'add_agi', 'add_int', 'add_wis'];
+
+    /** @return int[] str, con, agi, int, wis (dasar kelas + poin yang dibagikan) */
+    public static function attributes(array $a): array
     {
-        return self::BASE[$job] ?? [10, 10, 10, 10, 10];
+        $out = self::BASE[(int)$a['job']] ?? [10, 10, 10, 10, 10];
+        foreach (self::ADDED as $i => $column) {
+            $out[$i] += (int)$a[$column];
+        }
+        return $out;
+    }
+
+    /** Poin atribut yang belum dibagikan. */
+    public static function points(array $a): int
+    {
+        $used = 0;
+        foreach (self::ADDED as $column) {
+            $used += (int)$a[$column];
+        }
+        return max(0, ((int)$a['level'] - 1) * self::POINTS_PER_LEVEL - $used);
     }
 
     public static function hpMax(array $a): int
     {
-        [$str, $con] = self::attributes((int)$a['job']);
+        [$str, $con] = self::attributes($a);
         return intdiv($con * 65, 10) + $str * 3 + 100 + ((int)$a['level'] - 1) * 40;
     }
 
     public static function mpMax(array $a): int
     {
-        [, , , $int, $wis] = self::attributes((int)$a['job']);
+        [, , , $int, $wis] = self::attributes($a);
         return intdiv($int * 75, 10) + intdiv($wis * 35, 10) + 50 + ((int)$a['level'] - 1) * 10;
     }
 

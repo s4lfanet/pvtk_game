@@ -51,6 +51,7 @@ final class GameServer
             10506 => $this->jumpMap($p, $conn),
             10518 => $this->autoMove($p, $conn),
             10520 => Sprites::reply($p),
+            11003 => $this->attributes($p, $conn),
             14001, 14002 => $this->skill($p, $conn),
             10535 => (new Packet(10535))->wByte(0),   // tidak ada sprite tambahan
             12004 => $this->shopList($p, $conn),
@@ -233,7 +234,7 @@ final class GameServer
 
         $out = (new Packet(12502))->wByte(2)->wInt($money)->wInt($gainExp)->wByte($up);
         if ($up) {
-            $out->wInt($exp)->wInt(Stats::expMax($level))->wShort($up * Skills::SP_PER_LEVEL)->wByte(0);
+            $out->wInt($exp)->wInt(Stats::expMax($level))->wShort($up * Skills::SP_PER_LEVEL)->wByte($up * Stats::POINTS_PER_LEVEL);
         }
         $out->wInt(0)->wByte(0)                               // magic exp, magic level
             ->wByte(0)->wByte(0)                              // tas penuh, punya pet
@@ -300,6 +301,40 @@ final class GameServer
             14503 => $this->quests->submit($actor, $p->short(), $p->short()),
             14504 => $this->quests->abandon($actor, $p->short()),
         };
+    }
+
+    /** 11003: bagikan poin atribut; nilai negatif menarik kembali poin yang sudah dibagikan (gratis). */
+    private function attributes(Packet $p, array $conn): ?Packet
+    {
+        if (!isset($conn['actor'])) {
+            return null;
+        }
+        $a = $this->actor($conn);
+        $free = Stats::points($a);
+        for ($n = $p->byte(); $n > 0; $n--) {
+            $column = Stats::ADDED[$p->short() - 6] ?? null;
+            $change = $p->int();
+            if ($column === null || abs($change) > 1000) {
+                return $this->fail(11003, 'Atribut tidak dikenal');
+            }
+            $a[$column] = (int)$a[$column] + $change;
+            $free -= $change;
+        }
+        foreach (Stats::ADDED as $column) {
+            if ((int)$a[$column] < 0) {
+                return $this->fail(11003, 'Atribut dasar tidak bisa dikurangi');
+            }
+        }
+        if ($free < 0) {
+            return $this->fail(11003, 'Poin atribut kurang');
+        }
+        $this->db->run('UPDATE actors SET add_str=?, add_con=?, add_agi=?, add_int=?, add_wis=? WHERE id=?',
+            [...array_map(static fn($c) => (int)$a[$c], Stats::ADDED), $conn['actor']]);
+        $out = (new Packet(11003))->wByte(0)->wShort($free)->wInt(Stats::hpMax($a))->wInt(Stats::mpMax($a));
+        foreach (Stats::attributes($a) as $value) {
+            $out->wShort($value);
+        }
+        return $out->wInt(0)->wInt(0)->wInt((int)$a['money'])->wInt(0);   // uang x3, kekuatan tempur
     }
 
     private function skill(Packet $p, array $conn): ?Packet
