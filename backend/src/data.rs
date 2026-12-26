@@ -216,7 +216,7 @@ impl Data {
         Ok(self.check(db)?.err())
     }
     fn check(&self, db: &Connection) -> Result<Result<(), String>> {
-        let owned = db::list(db, "SELECT DISTINCT item_id FROM items", [], |r| r.get::<_, i64>(0))?;
+        let owned = db::list(db, "SELECT item_id FROM items UNION SELECT json_extract(j.value,'$[0]') FROM mails, json_each(mails.items) j", [], |r| r.get::<_, i64>(0))?;
         let species = db::list(db, "SELECT DISTINCT species FROM pets", [], |r| r.get::<_, i64>(0))?;
         Ok(self.consistent(&owned, &species))
     }

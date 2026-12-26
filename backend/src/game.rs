@@ -1,5 +1,5 @@
 //! Penerima semua paket game. Satu paket diproses pada satu waktu (Game dikunci oleh net.rs).
-use crate::{Config, Core, data::Data, db::{self, Actor}, gear, items, monsters, net::Link, packet::{In, Out}, pets, quests, social::Social, sprites, stats, world};
+use crate::{Config, Core, closed, data::Data, db::{self, Actor}, friends, gear, help, items, mail, monsters, net::Link, packet::{In, Out}, pets, quests, social::Social, sprites, stats, world};
 use anyhow::{Result, anyhow};
 use rand::Rng;
 use rusqlite::Connection;
@@ -7,25 +7,6 @@ use std::{collections::HashMap, time::{Instant, SystemTime, UNIX_EPOCH}};
 
 const MAX_ACTORS: i64 = 3;
 const DELETE_DELAY_MIN: i64 = 60; // jeda sebelum karakter benar-benar dihapus
-
-/// Opcode yang balasannya ditunggu klien (MsgHandler.handleMessage). Bila belum dibuat, jawab error supaya game tidak menunggu sampai koneksi putus.
-const WAITING: &[u16] = &[
-    5003, 5009, 5010, 5011, 5012, 5015, 10005, 10006, 10007, 10008, 10009, 10010, 10011, 10014, 10518, 10519, 10521, 10522, 10523, 10524, 10525,
-    10534, 10536, 11028, 11029, 11030, 11031, 11033, 11034, 11038, 11039, 11040, 11041, 11042, 11043, 11044, 11045, 11048, 11049, 11050, 11051, 11052,
-    11053, 11054, 11055, 11056, 11057, 11059, 11060, 11062, 11063, 11064, 11065, 11066, 11067, 11068, 11069, 11071, 11072, 11073, 11077, 11078, 11080,
-    11081, 11083, 11090, 11097, 11106, 11107, 11109, 11111, 11113, 11120, 11121, 11125, 11126, 11130, 11146, 11147, 11148, 11149, 11150, 11151, 11160,
-    11161, 11502, 11503, 11504, 11505, 11506, 11507, 11508, 11509, 11510, 11511, 11512, 11513, 11514, 11515, 11516, 11517, 11518, 11519, 11520, 11521,
-    11524, 11527, 11528, 11529, 12005, 12017, 12018, 12019, 12020, 12021, 12024, 12025, 12026, 12029, 12030, 12032, 12033, 12034, 12035, 12036, 12037,
-    12039, 12040, 12041, 12042, 12044, 12050, 12051, 12052, 12510, 12511, 12513, 12514, 12517, 12518, 12519, 12520, 12521, 12522, 12523, 12524, 12525,
-    12527, 12528, 12529, 12530, 12532, 13001, 13533, 13534, 13535, 13536, 13537, 13538, 13539, 13540, 13544, 13545, 13546, 13547, 13548, 13551, 13552,
-    14001, 14002, 14007, 14008, 14009, 14010, 14012, 14013, 14015, 14016, 14017, 14520, 14522, 14524, 14527, 14528, 14531, 14532, 14533, 14534, 14536,
-    14537, 14538, 14539, 14541, 14543, 14544, 14546, 14549, 14550, 14551, 14553, 14554, 14556, 14557, 14558, 14559, 14565, 14566, 14567, 14568, 14569,
-    14570, 14571, 14572, 14573, 14574, 14576, 14577, 14578, 14582, 14583, 14586, 15009, 15012, 15016, 15018, 15019, 15023, 15024, 15025, 15026, 15028,
-    15029, 15030, 15031, 15032, 15033, 15036, 15037, 15038, 15041, 15042, 15044, 15045, 15046, 15047, 15048, 15049, 15050, 15051, 15052, 15053, 15054,
-    15055, 15056, 15057, 15058, 15059, 15060, 15061, 15062, 15063, 15064, 15065, 15066, 15067, 15068, 15069, 15070, 15071, 15072, 15073, 15074, 15075,
-    15076, 15505, 15514, 15515, 15516, 15517, 16006, 16007, 16008, 16009, 16010, 16011, 16012, 16013, 16014, 16015, 16016, 16018, 17001, 17002, 17501,
-    17502, 17503, 17504, 17505,
-];
 
 /// Keadaan satu koneksi game.
 pub struct Conn { pub link: Link, pub ip: String, account: Option<i64>, actor: Option<i64>, battle: Option<Instant> }
@@ -101,6 +82,14 @@ impl Game {
             5008 => return Ok(Some(ok(5008))),
             5009..=5011 => return Ok(Some(Out::fail(p.kind, "Reset password lewat admin server"))),
             1 => return self.enter_line(p, c).map(Some),
+            3 => { // keluar: 1 ke daftar karakter, 3 menutup game
+                let mode = p.byte()?;
+                self.social.leave(c.link.id);
+                (c.actor, c.battle) = (None, None);
+                let mut out = Out::new(3);
+                out.b(mode).b(0);
+                return Ok(Some(out));
+            }
             16001 => return Ok(None), // heartbeat
             10520 => return sprites::reply(p).map(Some),
             10535 => return Ok(Some(ok(10535))), // tidak ada sprite tambahan
@@ -119,11 +108,12 @@ impl Game {
             12502 => return self.battle_end(p, c),
             _ => {}
         }
-        const IN_WORLD: [u16; 24] = [10503, 12501, 12001, 14501, 14502, 14503, 14504, 10506, 10518, 11003, 14001, 14002, 15502, 15511, 12022, 14004, 14005, 12003, 12004, 12005,
-            12006, 10504, 10505, 13509];
+        const IN_WORLD: [u16; 46] = [10503, 12501, 12001, 14501, 14502, 14503, 14504, 10506, 10518, 11003, 14001, 14002, 15502, 15511, 12022, 14004, 14005, 12003, 12004, 12005,
+            12006, 10504, 10505, 13509, 11006, 11007, 11008, 11009, 11011, 11012, 11013, 11031, 11034, 13529, 13530, 13531, 13532, 15512, 13541, 13542, 13543, 12017,
+            12018, 14003, 14006, 16005];
         if !IN_WORLD.contains(&p.kind) {
             println!("  [belum diimplementasi] opcode {}", p.kind);
-            return Ok(WAITING.contains(&p.kind).then(|| Out::fail(p.kind, "Fitur ini belum tersedia")));
+            return Ok(closed::reply(p.kind));
         }
         let Some(actor) = c.actor else { return Ok(None) };
         let a = Actor::load(&self.db, actor)?.ok_or_else(|| anyhow!("karakter {actor} hilang"))?;
@@ -182,6 +172,42 @@ impl Game {
                 Ok(None)
             }
             10505 => Ok(self.social.positions(c.link.id)),
+            11006 => Ok(Some(ok(11006))), // pengaturan disimpan di HP
+            11007 => self.core().mail_list(&a, p).map(Some),
+            11008 => self.core().mail_detail(&a, p.long()?).map(Some),
+            11009 => self.post(self.core().send_mail(&a, p)?),
+            11011 => self.post(self.core().claim_mail(&a, p.long()?)?),
+            11012 => self.post(self.core().return_mail(&a, p.long()?)?),
+            11013 => self.core().delete_mail(&a, p.long()?).map(Some),
+            11031 => self.core().mail_counts(&a).map(Some),
+            11034 => self.core().mail_item(&a, p.long()?, p.byte()?).map(Some),
+            13529 => self.core().relation_list(&a, p, |id| self.social.link(id).is_some()).map(Some),
+            13530 => {
+                let out = self.core().add_relation(&a, p)?;
+                self.social.set_blocked(a.id, self.core().relations(a.id, friends::BLOCKED)?);
+                Ok(Some(out))
+            }
+            13531 => {
+                let out = self.core().drop_relation(&a, p.byte()?, p.int()?)?;
+                self.social.set_blocked(a.id, self.core().relations(a.id, friends::BLOCKED)?);
+                Ok(Some(out))
+            }
+            13532 => {
+                let id = p.int()?;
+                self.core().view_player(id, self.social.link(id).is_some()).map(Some)
+            }
+            15512 => self.view_pet(p, &a).map(Some),
+            13541 => Ok(Some(self.core().rank_types())),
+            13542 => self.core().rank_list(p).map(Some),
+            13543 => self.core().my_rank(&a, p.byte()?).map(Some),
+            12017 => self.core().store_list(a.id).map(Some),
+            12018 => {
+                let put = p.byte()? == 1;
+                let done = self.core().store_move(a.id, put, p.short()?)?;
+                Ok(Some(if done { ok(12018) } else { Out::fail(12018, if put { "Gudang penuh atau barang tidak ada" } else { "Tas penuh atau barang tidak ada" }) }))
+            }
+            14003 | 14006 => self.core().forget_skill(&a, p.kind, p.int()?, p.byte()?).map(Some),
+            16005 => Ok(Some(help::page())),
             _ => {
                 let (channel, text, _) = (p.byte()?, p.str()?, p.byte()?);
                 let target = if channel == 5 { p.int()? } else { 0 };
@@ -230,7 +256,7 @@ impl Game {
         for value in stats::attributes(a) {
             out.s(value);
         }
-        out.i(0).i(0).i(a.money).b(20).b(0); // uang x3, slot tas, gudang
+        out.i(0).i(0).i(a.money).b(20).b(items::STORE_SIZE); // uang x3, slot tas, gudang
         for _ in 0..5 {
             out.i(0); // honor, city, kill, pk menang/kalah
         }
@@ -244,7 +270,7 @@ impl Game {
             .b(0).s(0).b(0).s(0).b(0).s(0) // power, gelar
             .b(0).i(0); // negara, enchant
         pets::write_optional(out, &self.data, self.core().pet(a.id, pets::ACTIVE)?.as_ref());
-        out.b(0).b(0); // mercenary, notifikasi surat
+        out.b(0).b(0); // mercenary, notifikasi surat (dikirim terpisah)
         Ok(())
     }
 
@@ -270,6 +296,7 @@ impl Game {
     fn join(&mut self, a: &Actor, c: &Conn) -> Result<()> {
         let pet = self.core().pet_brief(a.id)?;
         self.social.join(&c.link, a.clone(), pet);
+        self.social.set_blocked(a.id, self.core().relations(a.id, friends::BLOCKED)?);
         Ok(())
     }
     fn world_data(&mut self, p: &mut In, a: &Actor, c: &Conn) -> Reply {
@@ -280,7 +307,19 @@ impl Game {
         self.map_blocks(&mut out, a, flag)?;
         c.link.send(&out); // data dunia dulu, baru pemain lain
         self.join(a, c)?;
-        Ok(None)
+        self.core().unread_mail(a.id)
+    }
+    /// Kabari penerima surat bila ia sedang online.
+    fn post(&self, (reply, news): mail::Sent) -> Reply {
+        if let Some((to, notice)) = news {
+            self.notify(to, &notice);
+        }
+        Ok(Some(reply))
+    }
+    pub fn notify(&self, actor: i64, out: &Out) {
+        if let Some(link) = self.social.link(actor) {
+            link.send(out);
+        }
     }
     /// Pindah peta lewat portal (10506). Posisi tiba ditentukan server.
     fn jump_map(&mut self, p: &mut In, a: &Actor, c: &Conn) -> Reply {
@@ -403,6 +442,23 @@ impl Game {
     }
 
     // --- tas, toko, pet ---
+
+    /// 15512: pet milik pemain lain; jenis 4 = pet aktif, 1 dan 5 = pet di slot tertentu.
+    fn view_pet(&self, p: &mut In, a: &Actor) -> Result<Out> {
+        let kind = p.byte()?;
+        let pet = match kind {
+            4 => self.core().pet(p.int()?, pets::ACTIVE)?,
+            1 | 5 => {
+                let (id, slot) = (p.int()?, p.short()?);
+                self.core().pet(id, slot)?.filter(|_| id == a.id || slot == pets::ACTIVE)
+            }
+            _ => None,
+        };
+        let Some(pet) = pet else { return Ok(Out::fail(15512, "Pet tidak ditemukan")) };
+        let mut out = ok(15512);
+        pet.write_detail(&mut out, &self.data);
+        Ok(out)
+    }
 
     /// Operasi tas: 1 pasang, 2 lepas, 3 pakai, 4 buang, 8 pakai banyak. wait 0 = klien tidak menunggu balasan.
     fn bag(&mut self, p: &mut In, a: &Actor, c: &Conn) -> Reply {
@@ -732,7 +788,7 @@ impl Game {
             return Ok(Out::fail(10005, "Akun tamu sudah punya karakter"));
         }
         let name = format!("Tamu{}", rand::rng().random_range(10_000..=99_999));
-        db::run(&self.db, "INSERT INTO actors(account_id,name,sex,race,job,icon1,icon2,icon3,money) VALUES(?,?,?,0,0,0,0,0,50)", (account, name, sex))?;
+        db::run(&self.db, "INSERT INTO actors(id,account_id,name,sex,race,job,icon1,icon2,icon3,money) VALUES((SELECT MAX(1000,COALESCE(MAX(id),0))+1 FROM actors),?,?,?,0,0,0,0,0,50)", (account, name, sex))?;
         let mut out = ok(10005);
         out.i(self.db.last_insert_rowid());
         Ok(out)
@@ -781,7 +837,7 @@ impl Game {
         if !(2..=12).contains(&name.chars().count()) || db::number(&self.db, "SELECT COUNT(*) FROM actors WHERE name=?", [name])? > 0 {
             return Ok(Out::fail(10002, "Nama tidak valid atau sudah dipakai"));
         }
-        db::run(&self.db, "INSERT INTO actors(account_id,name,sex,race,job,icon1,icon2,icon3,money) VALUES(?,?,?,?,?,?,?,?,50)", (account, name, sex, race, job, i1, i2, i3))?;
+        db::run(&self.db, "INSERT INTO actors(id,account_id,name,sex,race,job,icon1,icon2,icon3,money) VALUES((SELECT MAX(1000,COALESCE(MAX(id),0))+1 FROM actors),?,?,?,?,?,?,?,?,50)", (account, name, sex, race, job, i1, i2, i3))?;
         let a = Actor::load(&self.db, self.db.last_insert_rowid())?.ok_or_else(|| anyhow!("karakter baru hilang"))?;
         let mut out = ok(10002);
         self.write_actor(&mut out, &a);

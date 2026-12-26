@@ -18,6 +18,12 @@ pub fn open(path: &str) -> Result<Connection> {
             id INTEGER PRIMARY KEY, actor_id INTEGER, slot INTEGER, species INTEGER, name TEXT, level INTEGER DEFAULT 1, exp INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS game_data(kind TEXT, id INTEGER, json TEXT, PRIMARY KEY(kind, id));
         CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
+        CREATE TABLE IF NOT EXISTS mails(
+            id INTEGER PRIMARY KEY, actor_id INTEGER, kind INTEGER, sender INTEGER, name TEXT, title TEXT, body TEXT, sent_at TEXT,
+            read INTEGER DEFAULT 0, silver INTEGER DEFAULT 0, ask INTEGER DEFAULT 0, items TEXT DEFAULT '[]');
+        CREATE INDEX IF NOT EXISTS mails_actor ON mails(actor_id);
+        CREATE INDEX IF NOT EXISTS mails_sender ON mails(sender);
+        CREATE TABLE IF NOT EXISTS relations(actor_id INTEGER, other INTEGER, kind INTEGER, PRIMARY KEY(actor_id, other));
         CREATE TABLE IF NOT EXISTS dungeon_runs(actor_id INTEGER, map INTEGER, day TEXT, runs INTEGER, PRIMARY KEY(actor_id, map));",
     )?;
     // kolom yang ditambahkan belakangan
@@ -37,8 +43,27 @@ pub fn open(path: &str) -> Result<Connection> {
             }
         }
     }
+    lift_low_ids(&db)?;
     Ok(db)
 }
+
+/// Klien menganggap nomor di bawah 10 bukan pemain (menu lihat, chat, dan teman tidak muncul), jadi nomor karakter mulai dari 1001.
+fn lift_low_ids(db: &Connection) -> Result<()> {
+    let change = db.unchecked_transaction()?;
+    for id in list(db, "SELECT id FROM actors WHERE id<10", [], |r| r.get::<_, i64>(0))? {
+        let new = number(db, "SELECT MAX(1000, MAX(id))+1 FROM actors", [])?;
+        for table in OWNED {
+            run(db, &format!("DELETE FROM {table} WHERE actor_id=?"), [new])?;
+            run(db, &format!("UPDATE {table} SET actor_id=? WHERE actor_id=?"), [new, id])?;
+        }
+        run(db, "UPDATE relations SET other=? WHERE other=?", [new, id])?;
+        run(db, "UPDATE mails SET sender=? WHERE sender=?", [new, id])?;
+        run(db, "UPDATE actors SET id=? WHERE id=?", [new, id])?;
+    }
+    Ok(change.commit()?)
+}
+/// Tabel milik karakter.
+const OWNED: [&str; 7] = ["items", "quests", "skills", "pets", "dungeon_runs", "mails", "relations"];
 
 pub fn list<T, P: Params>(db: &Connection, sql: &str, args: P, map: impl FnMut(&Row) -> rusqlite::Result<T>) -> Result<Vec<T>> {
     Ok(db.prepare_cached(sql)?.query_map(args, map)?.collect::<rusqlite::Result<_>>()?)
@@ -57,9 +82,10 @@ pub fn run<P: Params>(db: &Connection, sql: &str, args: P) -> Result<usize> {
 
 /// ID karakter bisa dipakai ulang, jadi data milik karakter yang sudah hilang harus ikut dihapus.
 pub fn drop_orphans(db: &Connection) -> Result<()> {
-    for table in ["items", "quests", "skills", "pets", "dungeon_runs"] {
+    for table in OWNED {
         db.execute_batch(&format!("DELETE FROM {table} WHERE actor_id NOT IN (SELECT id FROM actors)"))?;
     }
+    db.execute_batch("DELETE FROM relations WHERE other NOT IN (SELECT id FROM actors); UPDATE mails SET sender=0 WHERE sender>0 AND sender NOT IN (SELECT id FROM actors)")?;
     Ok(())
 }
 

@@ -180,7 +180,7 @@ impl<'a> Core<'a> {
         let worn = self.worn(a.id)?;
         // (gaya, warna); per = jumlah nomor gambar tiap gaya
         let style = |place: i64, base: i64, per: i64| match worn.get(&place).map_or(0, |g| g.look) - base {
-            v if v > 0 => ((v - 1) / per + 1, (v - 1) % per & 3),
+            v if v > 0 => ((v - 1) / per + 1, ((v - 1) % per) & 3),
             _ => (0, 0),
         };
         let mut icon1 = (a.icon[0] & 0x1FFFF) | 131072 | 2097152;

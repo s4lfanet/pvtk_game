@@ -30,7 +30,7 @@ jobs:
           B=$PWD/backend/target/x86_64-unknown-linux-musl/release/pvtk-server
           mkdir data && export PVTK_DB=$PWD/data/t.sqlite PVTK_IP=127.0.0.1 PVTK_PANEL_LOCAL=38090
           PVTK_OPEN_REGISTER=1 $B > data/log & sleep 1
-          (cd server && php tests/smoke.php | tail -3 && php tests/multi.php) ; kill %1
+          (cd server && php tests/smoke.php | tail -3 && php tests/multi.php && php tests/fitur.php | tail -3) ; kill %1
           PW=$($B password-panel --baru | sed -n 's/.*admin: //p'); $B > data/log2 & sleep 1
           (cd server && php tests/admin.php "$PW" | tail -3); kill %2
         shell: bash -eo pipefail {0}

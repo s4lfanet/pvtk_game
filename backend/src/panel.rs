@@ -1,5 +1,5 @@
 //! Panel admin: API JSON di /api/... dan berkas tampilannya (React, sumber di ../panel).
-use crate::{App, data::{self, Data}, db, game, packet, pets, stats, world};
+use crate::{App, data::{self, Data}, db, game, mail, packet, pets, stats, world};
 use anyhow::{Result, anyhow};
 use axum::{Router, body::{Body, Bytes, to_bytes}, extract::{Request, State}, http::{HeaderMap, HeaderName, Method, StatusCode, header}, response::Response};
 use hyper_util::{rt::{TokioIo, TokioTimer}, service::TowerToHyperService};
@@ -479,6 +479,13 @@ fn player(g: &game::Game, id: i64, rest: &[&str], get: bool, input: &Value) -> A
             let item = text(input, "item").parse().unwrap_or(0);
             let Some(good) = g.data.goods.get(&item) else { return refuse("Barang tidak dikenal.") };
             let count = text(input, "count").parse::<i64>().unwrap_or(1).clamp(1, 99).min(good.stack);
+            // pemain yang sedang online tidak perlu masuk ulang: barangnya dikirim lewat surat
+            if g.social.link(id).is_some() || core.free_count(id)? == 0 {
+                let gift = mail::gift("Selamat menikmati! Tekan ambil untuk menerima barangnya.".into(), 0, vec![(item, count)]);
+                let Some(number) = mail::deliver(db, id, &gift)? else { return refuse("Kotak surat pemain penuh.") };
+                g.notify(id, &mail::notice(number, &gift.title));
+                return Ok(done("Barang dikirim lewat surat di dalam game."));
+            }
             if !core.add(id, item, count)? {
                 return refuse("Tas pemain penuh.");
             }

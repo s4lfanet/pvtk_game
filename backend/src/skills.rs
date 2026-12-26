@@ -82,6 +82,26 @@ impl Core<'_> {
         }
         Ok(out)
     }
+    /// 14003 lupakan skill, 14006 turunkan satu level; poin skill kembali, uangnya tidak.
+    pub fn forget_skill(self, a: &Actor, kind: u16, id: i64, owner: i64) -> Result<Out> {
+        if owner != 0 {
+            return Ok(Out::fail(kind, "Skill pet belum bisa dilupakan"));
+        }
+        let Some(have) = self.learned(a.id)?.get(&id).copied() else { return Ok(Out::fail(kind, "Skill tidak ditemukan")) };
+        let left = if kind == 14006 { have - 1 } else { 0 };
+        if left > 0 {
+            db::run(self.db, "UPDATE skills SET level=? WHERE actor_id=? AND skill_id=?", [left, a.id, id])?;
+        } else {
+            db::run(self.db, "DELETE FROM skills WHERE actor_id=? AND skill_id=?", [a.id, id])?;
+        }
+        let mut out = Out::new(kind);
+        out.b(0).i(id).i(self.skill_points(a.id, a.level)?).i(0).i(0).i(a.money).b((left > 0) as i64);
+        if left > 0 {
+            write_row(&mut out, id, left, &self.data.skill[&id], ACTIVE);
+            out.b(0); // tanpa bonus level
+        }
+        Ok(out)
+    }
     /// 14002
     pub fn learn_skill(self, a: &Actor, shop: i64, id: i64, level: i64) -> Result<Out> {
         let fail = |why: String| Ok(Out::fail(14002, why));

@@ -56,6 +56,7 @@ check('CSRF ditolak', web('setelan', 'PUT', ['exp' => 5])['status'] === 419);
 $csrf = $keep;
 Data::load($db);
 $all = web('semua');
+unset($all['data']['npc'][array_search(29, array_column($all['data']['npc'], 0), true)]); // Penjaga Gudang hanya ada di server Rust
 foreach (array_keys(PAGES_TEST) as $kind) {                 // setiap entri bawaan bisa dibuka dan disimpan tanpa berubah
     check("daftar $kind", array_column($all['data'][$kind], 1, 0) == Data::${$kind});
     foreach (PAGES_TEST[$kind] as $id) {
@@ -114,7 +115,8 @@ check('dungeon: keluar', $jump(1) === 0);
 $d = call((new Packet(10503))->wShort(1)->wByte(0)->wInt(15360)->wByte(0)->wByte(0));
 file_put_contents(sys_get_temp_dir() . '/pvtk_world.bin', $d->encode());
 check('dungeon: jatah habis', $jump(100) === 255);
-check('beri barang', web("pemain/$id/barang", 'POST', ['item' => 1000, 'count' => 5])['status'] === 200 && in_array([1000, 5], web("pemain/$id")['barang'], true));
+check('beri barang: pemain online mendapat surat', str_contains(web("pemain/$id/barang", 'POST', ['item' => 1000, 'count' => 5])['pesan'], 'surat')
+    && !in_array([1000, 5], web("pemain/$id")['barang'], true));
 check('barang milik pemain tidak bisa dihapus', str_contains(web('data/item/1000', 'DELETE')['salah'], 'masih dimiliki'));
 check('atur ulang poin', web("pemain/$id/reset", 'POST', [])['status'] === 200 && count(web('pemain')['pemain']) >= 1);
 check('keluar', web('keluar', 'POST')['status'] === 200 && web('semua')['status'] === 401);

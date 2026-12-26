@@ -36,6 +36,7 @@ fn sells(npc: i64) -> (i64, &'static str) {
         19 => (gear::WEAPON_SHOP, "Beli senjata"),
         25 => (gear::ARMOR_SHOP, "Beli baju dan cincin"),
         26 => (items::PET_SHOP, "Beli telur dan batu pet"),
+        29 => (10008, "Buka gudang"), // nomor khusus: klien membuka layar gudang
         _ => (items::GENERAL_SHOP, "Beli ramuan"),
     }
 }

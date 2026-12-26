@@ -38,6 +38,7 @@ Cổng Làng (5 quest). Tombol Auto-Track jalan.
 NPC toko menjual ramuan HP kecil/besar dan MP. Karakter baru mulai dengan 50 silver.
 
 Tata peta, urutan persis quest, kalimat, dan angka monster buatan sendiri (nama NPC dan peta mengikuti teks di APK).
+Hanya di server Rust: surat (silver, barang, tagihan), teman dan blokir, lihat pemain lain, peringkat, gudang 30 slot (NPC Penjaga Gudang), lupakan skill, bantuan.
 Belum: chat negara/tim/aliansi, party, evolusi dan gabungan pet, set/permata/peningkatan perlengkapan.
 Opcode yang belum ditangani tercatat di `journalctl -u pvtk` sebagai [belum diimplementasi].
 

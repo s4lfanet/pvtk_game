@@ -1,9 +1,9 @@
 //! Pemain lain di peta, gerak, dan chat.
 use crate::{db::Actor, net::Link, packet::Out};
 use indexmap::IndexMap;
-use std::time::Instant;
+use std::{collections::HashSet, time::Instant};
 
-struct Player { link: Link, actor: Actor, chat_at: Option<Instant>, pet: Option<(String, i64)> }
+struct Player { link: Link, actor: Actor, chat_at: Option<Instant>, pet: Option<(String, i64)>, blocked: HashSet<i64> }
 #[derive(Default)]
 pub struct Social(IndexMap<u64, Player>); // koneksi => pemain di dunia
 
@@ -37,12 +37,22 @@ impl Social {
         for id in old {
             self.leave(id);
         }
-        let me = Player { link: link.clone(), actor, chat_at: None, pet };
+        let me = Player { link: link.clone(), actor, chat_at: None, pet, blocked: HashSet::new() };
         for other in self.0.values().filter(|o| o.actor.map == me.actor.map) {
             link.send(&appear(other));
             other.link.send(&appear(&me));
         }
         self.0.insert(link.id, me);
+    }
+    /// Koneksi pemain yang sedang online.
+    pub fn link(&self, actor: i64) -> Option<&Link> {
+        self.0.values().find(|p| p.actor.id == actor).map(|p| &p.link)
+    }
+    /// Pemain yang chat-nya tidak diteruskan ke `actor`.
+    pub fn set_blocked(&mut self, actor: i64, blocked: HashSet<i64>) {
+        if let Some(p) = self.0.values_mut().find(|p| p.actor.id == actor) {
+            p.blocked = blocked;
+        }
     }
     pub fn leave(&mut self, id: u64) {
         let Some(me) = self.0.shift_remove(&id) else { return };
@@ -104,12 +114,12 @@ impl Social {
         match channel {
             1 | 2 => {
                 let out = message(if channel == 1 { 13510 } else { 13511 }, me.actor.id, &me.actor.name, flag, &text);
-                for p in self.0.values().filter(|p| channel == 1 || p.actor.map == me.actor.map) {
+                for p in self.0.values().filter(|p| (channel == 1 || p.actor.map == me.actor.map) && !p.blocked.contains(&me.actor.id)) {
                     p.link.send(&out);
                 }
             }
             5 => {
-                for p in self.0.values().filter(|p| p.actor.id == target) {
+                for p in self.0.values().filter(|p| p.actor.id == target && !p.blocked.contains(&me.actor.id)) {
                     p.link.send(&message(13514, me.actor.id, &me.actor.name, flag, &text));
                     me.link.send(&message(13514, target, &p.actor.name, flag | 2, &text));
                 }

@@ -1,9 +1,13 @@
 //! Server PVTK: game dan panel admin dalam satu program.
+mod closed;
 mod data;
 mod db;
+mod friends;
 mod game;
 mod gear;
+mod help;
 mod items;
+mod mail;
 mod monsters;
 mod net;
 mod packet;
