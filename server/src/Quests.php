@@ -270,14 +270,14 @@ final class Quests
     }
 
     /** Format Mission.fromBytes. */
-    private static function blob(int $id, int $job, array $kills = [0, 0, 0]): string
+    private static function blob(int $id, int $job, int $level, array $kills = [0, 0, 0]): string
     {
         [$name, , $target, $summary, $offer, $done, $exp, $silver] = Data::$quest[$id];
         [$map, $gx, $gy] = Monsters::position($target);
         $b = pack('n', $id) . self::utf($name) . pack('C', 1) . self::utf($summary) . self::utf($offer)
             . pack('n2C', self::SHOW_GUIDE | ($id === 1 ? self::GUIDE_MISSION : 0), $map, $target) . pack('nC2', $map, $gx, $gy)
             . self::utf($offer) . self::utf($summary) . self::utf($done)
-            . pack('Nn2', $exp, 0, $silver);
+            . pack('Nn2', Data::highExp($exp, $level), 0, $silver);
         $gifts = self::gifts($id, $job);                           // hadiah barang; tidak ada barang pilihan
         $b .= pack('C', count($gifts));
         foreach ($gifts as $gift) {
@@ -285,13 +285,13 @@ final class Quests
             $b .= pack('nC', $gift, 1) . self::utf($label) . pack('C2', $icon, $grade);
         }
         $b .= pack('C', 0);
-        [10 => $prev, 13 => $level] = Data::$quest[$id];           // syarat terima: quest sebelumnya selesai, level cukup
+        [10 => $prev, 13 => $minimum] = Data::$quest[$id];           // syarat terima: quest sebelumnya selesai, level cukup
         $needs = [];
         if ($prev) {
             $needs[] = self::condition(9, pack('n', $prev) . self::utf(Data::$quest[$prev][0]));
         }
-        if ($level > 1) {
-            $needs[] = self::condition(1, pack('C', $level));
+        if ($minimum > 1) {
+            $needs[] = self::condition(1, pack('C', $minimum));
         }
         $b .= pack('C', count($needs)) . implode('', $needs);
         $hunts = self::hunts($id);
@@ -316,9 +316,10 @@ final class Quests
         }
         World::bytes($p, pack('C*', ...$bits));
         $job = $this->job($actor);
+        $level = $this->level($actor);
         $p->wByte(count($active));
         foreach ($active as $id => $kills) {
-            World::bytes($p, self::blob($id, $job, $kills));
+            World::bytes($p, self::blob($id, $job, $level, $kills));
         }
     }
 
@@ -328,15 +329,15 @@ final class Quests
         $east = $this->isEast($actor);
         $ids = array_values(array_filter(array_keys(Data::$quest),
             static fn($id) => Data::$quest[$id][1] === $npc && self::allowed($id, $east)));
+        $level = $this->level($actor);
         if (count($ids) > 8) {                                     // NPC dengan banyak quest: kirim yang bisa diambil saja
             $state = $this->state($actor);
-            $level = $this->level($actor);
             $ids = array_values(array_filter($ids, static fn($id) => empty($state[$id]['done']) && self::ready($state, $id) && $level >= Data::$quest[$id][13]));
         }
         $job = $this->job($actor);
         $out = (new Packet(14501))->wByte(count($ids));
         foreach ($ids as $id) {
-            World::bytes($out, self::blob($id, $job));
+            World::bytes($out, self::blob($id, $job, $level));
         }
         return $out->wByte(0)->wByte(0);   // grup monster, monster
     }
@@ -375,6 +376,7 @@ final class Quests
         [, , , , , , $gain, $silver] = $q;
         $a = $this->db->run('SELECT level, exp FROM actors WHERE id=?', [$actor])->fetch();
         $level = (int)$a['level'];
+        $gain = Data::highExp($gain, $level);
         $exp = (int)$a['exp'] + $gain;
         $up = 0;
         while ($level < 60 && $exp >= Stats::expMax($level)) {

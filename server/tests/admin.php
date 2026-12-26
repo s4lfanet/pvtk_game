@@ -94,7 +94,7 @@ $id = (int)$db->run('SELECT id FROM actors WHERE name=?', ["N$u"])->fetchColumn(
 check('masuk dunia', call((new Packet(2))->wInt($id))->byte() === 0);
 $jump = static fn(int $map) => call((new Packet(10506))->wShort($map)->wByte(0)->wByte(0)->wInt(64))->byte();
 check('barang baru', str_contains(web('p=item&id=new', ['f0' => 'Ramuan Uji', 'f1' => 'Uji', 'f2' => 1, 'f3' => 7, 'f4' => 49, 'f5' => 50, 'f6' => 0, 'f7' => 99, 'f8' => 1]), 'Tersimpan'));
-check('EXP 300%', str_contains(web('p=settings', ['exp' => 300, 'silver' => 200, 'notice' => 'Halo', 'register' => '1']), 'tersimpan'));
+check('EXP 300%', str_contains(web('p=settings', ['exp' => 300, 'exp_high' => 200, 'silver' => 200, 'notice' => 'Halo', 'register' => '1']), 'tersimpan'));
 usleep(2200000);
 $shop = call((new Packet(12004))->wShort(1));
 check('toko menjual barang baru', $shop->byte() === 0 && $shop->byte() === 10);

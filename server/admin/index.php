@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** Panel admin PVTK. Dijalankan hanya di 127.0.0.1 (php -S); HTTPS ditangani socat. Lihat install.sh. */
+/** Panel admin PVTK. Dijalankan hanya di 127.0.0.1 (php -S); HTTPS ditangani server.php (src/Panel.php). Lihat install.sh. */
 foreach (['Packet', 'Database', 'World', 'Stats', 'Data', 'Monsters', 'Pets', 'Gear', 'Library', 'Items', 'Quests', 'Sprites', 'Skills'] as $file) {
     require_once __DIR__ . "/../src/$file.php";
 }
@@ -178,7 +178,7 @@ if ($here === 'players') {
 // --- pengaturan umum ---
 if ($here === 'settings') {
     if ($post) {
-        foreach (['exp' => 'EXP', 'silver' => 'Silver'] as $k => $label) {
+        foreach (['exp' => 'EXP', 'exp_high' => 'EXP level atas', 'silver' => 'Silver'] as $k => $label) {
             $v = filter_var($_POST[$k] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 10000]]);
             if ($v === false) {
                 go('?p=settings', "$label harus angka 0 sampai 10000.", false);
@@ -193,8 +193,9 @@ if ($here === 'settings') {
     $s = Data::$settings;
     page('Pengaturan', '<form method="post" class="card">' . csrf()
         . '<label>EXP dari pertarungan (%)<input type="number" name="exp" min="0" max="10000" value="' . h($s['exp']) . '" required></label>'
+        . '<label>EXP mulai level ' . Data::HIGH_LEVEL . ' (%)<input type="number" name="exp_high" min="0" max="10000" value="' . h($s['exp_high']) . '" required></label><p class="hint">Berlaku untuk pertarungan dan quest, dikalikan dengan EXP pertarungan di atas.</p>'
         . '<label>Silver dari pertarungan (%)<input type="number" name="silver" min="0" max="10000" value="' . h($s['silver']) . '" required></label>'
-        . '<p class="hint">100 = normal, 200 = dua kali lipat. Hadiah quest tidak ikut berubah.</p>'
+        . '<p class="hint">100 = normal, 200 = dua kali lipat. EXP dan silver pertarungan tidak mengubah hadiah quest.</p>'
         . '<label>Pengumuman saat membuka game<textarea name="notice" maxlength="500" rows="4">' . h($s['notice']) . '</textarea></label><label>Pendaftaran akun dari dalam game'
         . select('register', ['' => 'Ikuti setelan server', '0' => 'Ditutup', '1' => 'Dibuka'], $s['register'], 'Pendaftaran')
         . '</label><button>Simpan</button></form><form method="post" action="?p=logout">' . csrf() . '<button class="plain">Keluar dari panel</button></form>', $here);

@@ -10,6 +10,8 @@ final class Data
     public const KINDS = ['item', 'equip', 'monster', 'group', 'spawn', 'npc', 'quest', 'skill', 'dungeon', 'pet', 'petskill'];
     public const DUNGEON_FROM = 100, DUNGEON_TO = 139;      // ID peta dungeon
 
+    public const HIGH_LEVEL = 30;                           // mulai level ini EXP memakai pengali sendiri
+
     public static array $item = [];      // id => [nama, info, ikon, harga, power, nilai, kualitas, tumpukan, dijual]
     public static array $equip = [];     // id => lihat konstanta di Gear
     public static array $goods = [];     // semua barang: $item + $equip dalam bentuk $item
@@ -24,7 +26,7 @@ final class Data
     public static array $petskill = [];  // lihat Pets::SKILLS
     public static array $settings = [];
 
-    private const SETTINGS = ['exp' => '100', 'silver' => '100', 'notice' => '', 'register' => '', 'version' => '0'];
+    private const SETTINGS = ['exp' => '100', 'exp_high' => '300', 'silver' => '100', 'notice' => '', 'register' => '', 'version' => '0'];
     private const ADDED = ['monster' => [8 => 0, 9 => 0], 'quest' => [12 => [], 13 => 1], 'petskill' => [8 => 0]];   // kolom yang ditambahkan belakangan
     private static float $checked = 0.0;
 
@@ -98,6 +100,12 @@ final class Data
     public static function touch(Database $db): void
     {
         $db->run("INSERT INTO settings(k,v) VALUES('version','1') ON CONFLICT(k) DO UPDATE SET v=CAST(v AS INTEGER)+1");
+    }
+
+    /** EXP dengan pengali level atas. */
+    public static function highExp(int $exp, int $level): int
+    {
+        return $level >= self::HIGH_LEVEL ? self::percent('exp_high', $exp) : $exp;
     }
 
     public static function percent(string $key, int $value): int

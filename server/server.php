@@ -39,6 +39,12 @@ if ($config['panel_port']) {
     }
 }
 $panelFile = dirname($config['db']) . '/panel-ip';
+$panelCert = dirname($config['db']) . '/panel.pem';
+$panelOn = $config['panel_backend'] > 0;
+if ($panelOn && ($why = Panel::certificate($panelCert, $config['public_ip']))) {
+    $panelOn = false;
+    echo "Panel admin mati: $why\n";
+}
 $peer = [];                                  // koneksi browser <=> koneksi ke panel
 
 $socks = $buf = $state = $queue = [];
@@ -91,10 +97,15 @@ while (true) {
     }
     foreach ($w ?? [] as $s) {
         $id = (int)$s;
-        if (!isset($socks[$id])) {
+        if (!isset($socks[$id]) || !empty($state[$id]['handshake'])) {
             continue;
         }
-        $n = @fwrite($s, $queue[$id]);
+        // TLS menuntut percobaan ulang dengan potongan yang persis sama
+        $state[$id]['part'] ??= isset($state[$id]['tls']) ? substr($queue[$id], 0, 8192) : null;
+        $n = @fwrite($s, $state[$id]['part'] ?? $queue[$id]);
+        if ($n) {
+            $state[$id]['part'] = null;
+        }
         if ($n === false) {
             $close($id);
             continue;
@@ -125,34 +136,69 @@ while (true) {
         if (!isset($socks[$id])) {
             continue;
         }
+        if (!empty($state[$id]['new']) && $panelOn) {
+            $kind = Panel::detect((string)stream_socket_recvfrom($s, 8, STREAM_PEEK));
+            if ($kind === 'https') {
+                $state[$id]['new'] = false;
+                if (!Panel::allowed($state[$id]['ip'], $panelFile)) {
+                    $close($id);
+                    continue;
+                }
+                stream_context_set_option($s, ['ssl' => ['local_cert' => $panelCert, 'verify_peer' => false]]);
+                $state[$id]['tls'] = $state[$id]['handshake'] = true;
+            }
+        }
+        if (!empty($state[$id]['handshake'])) {
+            $ready = @stream_socket_enable_crypto($s, true, STREAM_CRYPTO_METHOD_TLSv1_2_SERVER | STREAM_CRYPTO_METHOD_TLSv1_3_SERVER);
+            if ($ready === false) {
+                $close($id);
+            } elseif ($ready === true) {
+                $state[$id]['handshake'] = false;
+                $up = @stream_socket_client("tcp://127.0.0.1:{$config['panel_backend']}", $errno, $errstr, 1);
+                if ($up) {
+                    stream_set_blocking($up, false);
+                    $other = (int)$up;
+                    $socks[$other] = $up;
+                    $buf[$other] = $queue[$other] = '';
+                    $state[$other] = ['ip' => '', 'seen' => time(), 'id' => $other, 'send' => static fn () => null];
+                    $peer[$id] = $other;
+                    $peer[$other] = $id;
+                } else {
+                    echo "Panel admin tidak menjawab di 127.0.0.1:{$config['panel_backend']}: $errstr\n";
+                    $state[$id]['down'] = true;
+                }
+            }
+            continue;
+        }
         $chunk = fread($s, 8192);
+        if (isset($state[$id]['tls']) && is_string($chunk)) {
+            while (is_string($more = fread($s, 8192)) && $more !== '') {   // sisa satu rekaman TLS tidak terlihat oleh stream_select
+                $chunk .= $more;
+            }
+            if ($chunk === '' && !feof($s)) {
+                continue;                        // hanya pesan TLS, belum ada isi
+            }
+        }
         if ($chunk === '' || $chunk === false) {
             $close($id);
             continue;
         }
         $state[$id]['seen'] = time();
+        if (!empty($state[$id]['down'])) {
+            $queue[$id] = Panel::down();
+            $state[$id]['last'] = true;
+            continue;
+        }
         if (isset($peer[$id])) {
             $queue[$peer[$id]] .= $chunk;
             continue;
         }
         if (!empty($state[$id]['new'])) {
             $state[$id]['new'] = false;
-            $kind = $config['panel_tls'] ? Panel::detect($chunk) : null;
+            $kind = $panelOn ? Panel::detect($chunk) : null;
             if ($kind === 'http') {
                 $queue[$id] = Panel::redirect($chunk, $config['public_ip'], $state[$id]['door'] === $listen ? $config['port'] : $config['panel_port']);
                 $state[$id]['last'] = true;
-                continue;
-            }
-            if ($kind === 'https' && Panel::allowed($state[$id]['ip'], $panelFile)
-                && ($up = @stream_socket_client("tcp://127.0.0.1:{$config['panel_tls']}", $errno, $errstr, 1))) {
-                stream_set_blocking($up, false);
-                $other = (int)$up;
-                $socks[$other] = $up;
-                $buf[$other] = '';
-                $queue[$other] = $chunk;
-                $state[$other] = ['ip' => '', 'seen' => time(), 'id' => $other, 'send' => static fn () => null];
-                $peer[$id] = $other;
-                $peer[$other] = $id;
                 continue;
             }
             if ($kind || $state[$id]['door'] !== $listen) {     // port panel hanya untuk panel

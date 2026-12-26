@@ -6,7 +6,7 @@ HOST="${1:?Pakai: sudo ./install.sh <IP-atau-domain-VPS>}"
 SRC="$(cd "$(dirname "$0")" && pwd)"
 
 apt-get update
-apt-get install -y curl php-cli php-sqlite3 php-mbstring socat openssl
+apt-get install -y curl php-cli php-sqlite3 php-mbstring 
 php -r 'exit(PHP_VERSION_ID >= 80100 ? 0 : 1);' || { echo "Butuh PHP 8.1+ (pakai Ubuntu 22.04+ atau Debian 12+)"; exit 1; }
 id pvtk &>/dev/null || useradd --system --home /var/lib/pvtk --shell /usr/sbin/nologin pvtk
 install -d /opt/pvtk /opt/pvtk/src /opt/pvtk/admin
@@ -15,17 +15,6 @@ install -m 644 "$SRC"/{server,config,adduser,admin-password}.php /opt/pvtk/
 install -m 644 "$SRC"/src/*.php /opt/pvtk/src/
 install -m 644 "$SRC"/admin/* /opt/pvtk/admin/
 install -d -o pvtk -g pvtk -m 700 /var/lib/pvtk/sessions
-# sertifikat buatan sendiri untuk panel admin (browser akan memberi peringatan sekali)
-if [ ! -f /var/lib/pvtk/panel.pem ]; then
-  T="$(mktemp -d)"
-  if [[ $HOST =~ ^[0-9.]+$ ]]; then SAN="IP:$HOST"; else SAN="DNS:$HOST"; fi
-  openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=PVTK Admin" -addext "subjectAltName=$SAN" \
-    -keyout "$T/key.pem" -out "$T/cert.pem" 2>/dev/null
-  cat "$T/key.pem" "$T/cert.pem" > "$T/panel.pem"
-  install -o pvtk -g pvtk -m 600 "$T/panel.pem" /var/lib/pvtk/panel.pem
-  rm -rf "$T"
-fi
-
 cat > /etc/systemd/system/pvtk.service <<UNIT
 [Unit]
 Description=PVTK private server
@@ -36,7 +25,7 @@ User=pvtk
 Environment=PVTK_IP=$HOST
 Environment=PVTK_DB=/var/lib/pvtk/pvtk.sqlite
 Environment=PVTK_PANEL_PORT=8443
-Environment=PVTK_PANEL_TLS=8444
+Environment=PVTK_PANEL_BACKEND=38090
 ExecStart=/usr/bin/php /opt/pvtk/server.php
 Restart=on-failure
 NoNewPrivileges=yes
@@ -46,7 +35,7 @@ ReadWritePaths=/var/lib/pvtk
 [Install]
 WantedBy=multi-user.target
 UNIT
-# Panel admin: PHP (8090) dan HTTPS (8444) hanya di 127.0.0.1. Dari luar lewat server game: port 8443, atau port 30000 yang sama dengan game
+# Panel admin: PHP hanya di 127.0.0.1:38090. HTTPS dibuka oleh server game di port 30000 (port game) dan 8443
 cat > /etc/systemd/system/pvtk-admin.service <<UNIT
 [Unit]
 Description=PVTK panel admin
@@ -57,27 +46,11 @@ User=pvtk
 Environment=PVTK_IP=$HOST
 Environment=PVTK_DB=/var/lib/pvtk/pvtk.sqlite
 Environment=PVTK_ADMIN_TLS=1
-ExecStart=/usr/bin/php -d session.save_path=/var/lib/pvtk/sessions -d session.gc_probability=1 -d display_errors=0 -d log_errors=1 -S 127.0.0.1:8090 -t /opt/pvtk/admin /opt/pvtk/admin/index.php
+ExecStart=/usr/bin/php -d session.save_path=/var/lib/pvtk/sessions -d session.gc_probability=1 -d display_errors=0 -d log_errors=1 -S 127.0.0.1:38090 -t /opt/pvtk/admin /opt/pvtk/admin/index.php
 Restart=on-failure
 NoNewPrivileges=yes
 ProtectSystem=strict
 ReadWritePaths=/var/lib/pvtk
-
-[Install]
-WantedBy=multi-user.target
-UNIT
-cat > /etc/systemd/system/pvtk-admin-https.service <<UNIT
-[Unit]
-Description=PVTK panel admin (HTTPS)
-After=pvtk-admin.service
-Requires=pvtk-admin.service
-
-[Service]
-User=pvtk
-ExecStart=/usr/bin/socat OPENSSL-LISTEN:8444,bind=127.0.0.1,reuseaddr,fork,max-children=30,verify=0,cert=/var/lib/pvtk/panel.pem TCP:127.0.0.1:8090
-Restart=on-failure
-NoNewPrivileges=yes
-ProtectSystem=strict
 
 [Install]
 WantedBy=multi-user.target
@@ -87,11 +60,25 @@ cat > /usr/local/sbin/pvtk-admin-password <<'CMD'
 exec runuser -u pvtk -- env PVTK_DB=/var/lib/pvtk/pvtk.sqlite php /opt/pvtk/admin-password.php --baru
 CMD
 chmod 755 /usr/local/sbin/pvtk-admin-password
+# versi lama memakai socat; sekarang tidak perlu lagi
+systemctl disable --now pvtk-admin-https 2>/dev/null || true
+rm -f /etc/systemd/system/pvtk-admin-https.service
 systemctl daemon-reload
-systemctl enable pvtk pvtk-admin pvtk-admin-https
-systemctl restart pvtk-admin pvtk-admin-https   # lebih dulu, sebab versi lama memakai port 8443
+systemctl reset-failed pvtk pvtk-admin 2>/dev/null || true
+systemctl enable pvtk pvtk-admin
+systemctl restart pvtk-admin
 systemctl restart pvtk
 if command -v ufw >/dev/null; then ufw allow 30000/tcp; ufw status | grep -q 8443 || ufw allow 8443/tcp; fi   # jangan timpa aturan panel yang sudah ada
 runuser -u pvtk -- env PVTK_DB=/var/lib/pvtk/pvtk.sqlite php /opt/pvtk/admin-password.php
 echo "Panel admin: https://$HOST:30000   (atau https://$HOST:8443)"
 echo "Selesai. Log: journalctl -u pvtk -f"
+
+sleep 2
+CODE="$(curl -ks -o /dev/null -w '%{http_code}' --max-time 8 https://127.0.0.1:30000/ || true)"
+if [ "$CODE" = 200 ]; then echo "PANEL SIAP: buka https://$HOST:30000"
+elif [ -f /var/lib/pvtk/panel-ip ]; then echo "Panel dibatasi untuk IP $(cat /var/lib/pvtk/panel-ip), jadi tidak bisa diuji dari dalam VPS."
+else
+  echo "PANEL BELUM MENJAWAB (kode $CODE). Kirim tulisan di bawah ini:"
+  systemctl --no-pager -l status pvtk pvtk-admin | head -40 || true
+  journalctl -u pvtk -u pvtk-admin -n 25 --no-pager | grep -v -- '-> \|<- ' || true
+fi

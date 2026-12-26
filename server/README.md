@@ -58,7 +58,7 @@ Untuk pribadi dan teman dekat. Lalu lintas game tidak terenkripsi: pakai passwor
 
 ## Panel admin
 
-`https://<IP>:30000` (port yang sama dengan game) atau `https://<IP>:8443`, dipasang oleh install.sh. Server game mengenali browser dari byte pertama (`src/Panel.php`). Password ditampilkan sekali saat pemasangan pertama; ganti dengan `sudo pvtk-admin-password`.
+`https://<IP>:30000` (port yang sama dengan game) atau `https://<IP>:8443`, dipasang oleh install.sh. Server game mengenali browser dari byte pertama (`src/Panel.php`), membuka HTTPS sendiri, lalu meneruskan ke PHP panel di 127.0.0.1:38090. Password ditampilkan sekali saat pemasangan pertama; ganti dengan `sudo pvtk-admin-password`.
 Sertifikatnya buatan sendiri, jadi browser memberi peringatan. Isi: pemain dan akun, barang, monster, kelompok, letak monster,
 dungeon, quest, skill, NPC, pengali EXP/silver, pengumuman, dan pendaftaran.
 
@@ -92,3 +92,5 @@ Port panel tidak terbuka: `sudo bash buka-port-panel.sh`, atau `sudo bash buka-p
 `src/Library.php`: monster, 11 dungeon (Lv 9-50), 55 quest, set zirah sampai Lv 50, skill lengkap, dan skill pelatih pet per sifat. Isi yang berasal dari teks APK
 dan yang buatan sendiri dijelaskan di awal berkas. Quest dungeon diberikan Kapten Tentara Bayaran di desa; sambungan cerita faksi oleh Zhenni (Barat) dan Yan Renying (Timur).
 Nomor untuk data baru dari panel: quest 40-149, monster dan kelompok 200-899, skill 1000-1499, perlengkapan 46000-46999.
+
+Pengaturan **EXP mulai level 30** (bawaan 300%) mengalikan EXP pertarungan dan quest untuk karakter level 30 ke atas.

@@ -8,6 +8,6 @@ return [
     'db'             => getenv('PVTK_DB') ?: __DIR__ . '/pvtk.sqlite',
     'notice'         => getenv('PVTK_NOTICE') ?: '', // pengumuman saat login
     'panel_port'     => (int)(getenv('PVTK_PANEL_PORT') ?: 0),   // pintu luar panel admin, 0 = tidak dibuka
-    'panel_tls'      => (int)(getenv('PVTK_PANEL_TLS') ?: 0),    // socat di 127.0.0.1, 0 = panel tidak lewat server ini
+    'panel_backend'  => (int)(getenv('PVTK_PANEL_BACKEND') ?: 0), // PHP panel di 127.0.0.1, 0 = panel tidak lewat server ini
     'open_register'  => getenv('PVTK_OPEN_REGISTER') === '1',
 ];

@@ -249,7 +249,7 @@ final class GameServer
 
         $a = $this->actor($conn);
         $bonus = Data::isDungeon((int)$a['map']) ? Data::$dungeon[(int)$a['map']][3] : 0;
-        $gainExp = intdiv(Data::percent('exp', Data::$monster[$type][6] * $count) * (100 + $bonus), 100);
+        $gainExp = Data::highExp(intdiv(Data::percent('exp', Data::$monster[$type][6] * $count) * (100 + $bonus), 100), (int)$a['level']);
         $money = Data::percent('silver', Data::$monster[$type][7] * $count);
         $level = (int)$a['level'];
         $exp = (int)$a['exp'] + $gainExp;

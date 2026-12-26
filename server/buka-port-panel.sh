@@ -12,7 +12,7 @@ PANEL=8443; GAME=30000; FOUND=0
 if [ -n "$FROM" ]; then echo "$FROM" > /var/lib/pvtk/panel-ip && chmod 644 /var/lib/pvtk/panel-ip && echo "[ok] panel hanya untuk $FROM"
 else rm -f /var/lib/pvtk/panel-ip; fi
 
-for S in pvtk pvtk-admin pvtk-admin-https; do
+for S in pvtk pvtk-admin; do
   if systemctl is-active --quiet "$S"; then echo "[ok] layanan $S hidup"
   elif systemctl cat "$S" >/dev/null 2>&1; then echo "[..] menyalakan $S"; systemctl enable --now "$S" || echo "[!!] $S gagal hidup, lihat: journalctl -u $S -n 30"
   else echo "[!!] $S belum terpasang. Jalankan dulu: sudo bash install.sh <IP-VPS>"; fi
@@ -50,7 +50,7 @@ for P in $GAME $PANEL; do
   CODE="$(curl -ks -o /dev/null -w '%{http_code}' --max-time 5 https://127.0.0.1:$P/ 2>/dev/null)"
   if [ "$CODE" = 200 ]; then echo "[ok] panel menjawab di port $P dari dalam VPS"
   elif [ -n "$FROM" ]; then echo "[..] port $P menolak dari dalam VPS, wajar karena panel dibatasi untuk $FROM"
-  else echo "[!!] panel belum menjawab di port $P (kode ${CODE:-kosong}); lihat: journalctl -u pvtk -u pvtk-admin -u pvtk-admin-https -n 40"; fi
+  else echo "[!!] panel belum menjawab di port $P (kode ${CODE:-kosong}); lihat: journalctl -u pvtk -u pvtk-admin -n 40"; fi
 done
 IP="$(systemctl show pvtk -p Environment 2>/dev/null | grep -o 'PVTK_IP=[^ ]*' | cut -d= -f2)"
 echo
