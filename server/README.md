@@ -31,9 +31,9 @@ Menang: EXP + uang, level naik (HP/MP ikut naik). Kalah: HP/MP dipulihkan. HP/MP
 Atribut awal per kelas (Swordsman, Taoist, Warrior, Mage). Angka monster, EXP, dan atribut buatan sendiri.
 Battle dihitung di HP, server hanya cek dasar, jadi bisa dicurangi: hanya untuk teman yang dipercaya.
 
-Peta awal tergantung faksi (seperti aslinya, Timur dan Barat berbeda):
-Swordsman/Taoist mulai di Điện Đón Khách (6 quest); Warrior/Mage mulai di Làng Diệu Kỳ (7 quest),
-lalu lewat NPC Hiên Tỷ (barat daya desa) ke Cổng Làng (5 quest). Tombol Auto-Track jalan.
+Semua karakter mulai di Làng Diệu Kỳ (7 quest, urutan mengikuti video TWOL Cina), lalu lewat
+NPC Hiên Tỷ (barat daya desa): Swordsman/Taoist ke Điện Đón Khách (6 quest), Warrior/Mage ke
+Cổng Làng (5 quest). Tombol Auto-Track jalan.
 NPC toko menjual ramuan HP kecil/besar dan MP. Karakter baru mulai dengan 50 silver.
 
 Tata peta, urutan persis quest, kalimat, dan angka monster buatan sendiri (nama NPC dan peta mengikuti teks di APK).

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Rantai quest faksi Barat (desa, Cổng Làng) dan Timur (Điện Đón Khách). Nama tokoh dan urutan diambil dari kamus teks di APK;
+ * Rantai quest desa (semua faksi), Cổng Làng (Barat) dan Điện Đón Khách (Timur). Nama tokoh dan urutan diambil dari kamus teks di APK;
  * urutan persisnya perkiraan dan kalimat ditulis ulang. Hadiah 8, 9, 14-19 mendekati angka di teks APK; sisanya perkiraan.
  */
 final class Quests
@@ -14,30 +14,34 @@ final class Quests
     private const PEOPLE = [self::CHIEF, self::HUNTER, self::SEAMSTRESS, self::YOUTH, self::WELL, self::DONGHAI,
         self::CAPTAIN, self::JENNY, self::ZIYAN, self::ELDER, self::NGHIEM, self::HANTUNG];
 
-    // quest => quest yang harus selesai lebih dulu (0 = tanpa syarat). 1-13 faksi Barat, 14-19 faksi Timur.
-    private const PREV = [1 => 0, 2 => 1, 3 => 2, 4 => 3, 5 => 4, 12 => 5, 6 => 12, 7 => 6, 8 => 7, 9 => 8, 10 => 9, 11 => 10,
+    // quest => quest yang harus selesai lebih dulu (0 = tanpa syarat). 1-6 dan 13 desa (semua), 7-11 Barat, 14-19 Timur.
+    private const PREV = [1 => 0, 2 => 1, 3 => 2, 4 => 3, 5 => 4, 6 => 5, 13 => 6, 7 => 13, 8 => 7, 9 => 8, 10 => 9, 11 => 10,
         14 => 0, 15 => 14, 16 => 15, 17 => 16, 18 => 17, 19 => 18];
 
     // id => [judul, NPC pemberi, NPC tujuan, ringkasan, tawaran, ucapan selesai, exp, silver, [monster, nama, jumlah]|null]
     private const LIST = [
+        // desa: urutan mengikuti video TWOL Cina (初入世界), dipakai kedua faksi
         1 => ['Tersadar', self::CHIEF, self::HUNTER, 'Temui Vân Thường.',
-            '{1}, kamu sudah sadar! Ini Làng Diệu Kỳ. Beberapa hari lalu kamu terluka dan semua orang cemas. Vân Thường sepertinya mencarimu, temuilah dia.',
-            'Kamu sudah bisa berjalan! Aku Vân Thường, pemburu desa ini.', 100, 100, null],
-        2 => ['Baju Robek', self::HUNTER, self::SEAMSTRESS, 'Temui Tiểu Duyệt.',
-            'Bajumu robek waktu kamu terluka. Sudah kuserahkan ke Tiểu Duyệt untuk ditambal. Pergilah ke tempatnya.',
-            'Bajumu sudah selesai kutambal. Lain kali hati-hati ya.', 100, 100, null],
-        3 => ['Pesan Hati', self::SEAMSTRESS, self::YOUTH, 'Sampaikan pesan ke Chàng Sầu.',
-            'Boleh minta tolong? Sampaikan perasaanku kepada Chàng Sầu. Dia ada di sisi barat desa.',
-            'Benarkah? Tolong sampaikan terima kasihku kepada Tiểu Duyệt.', 100, 100, null],
-        4 => ['Air Penyembuh', self::YOUTH, self::WELL, 'Temui Penjaga Sumur.',
-            'Trưởng Thôn berpesan agar kamu mengambil air di sumur. Temui Penjaga Sumur di dekatnya.',
-            'Kamu mengisi seember air dengan ember kayu di samping sumur.', 100, 100, null],
-        5 => ['Antar Air', self::WELL, self::CHIEF, 'Bawa air ke Trưởng Thôn.',
-            'Ember sudah penuh. Serahkan air ini kepada Trưởng Thôn.',
-            'Air yang segar. Terima kasih, kesehatanmu tampaknya sudah pulih.', 100, 100, null],
-        6 => ['Latihan Pertama', self::CHIEF, self::CHIEF, 'Kalahkan 3 Kucing Liar di selatan gerbang.',
-            'Sebelum pergi lebih jauh, latih dirimu. Kalahkan 3 Kucing Liar di lapangan selatan gerbang, lalu kembali.',
-            'Bagus sekali. Kamu sudah siap menghadapi dunia.', 200, 200, [1, 'Kucing Liar', 3]],
+            '{1}, kamu sudah sadar! Coba lihat ke tempat Vân Thường, ada yang ingin dibicarakan.',
+            'Kamu sudah bisa berjalan! Aku Vân Thường.', 0, 100, null],
+        2 => ['Cari Đông Hải', self::HUNTER, self::DONGHAI, 'Temui Đông Hải.',
+            'Pergilah mencari Đông Hải, dia menunggumu.',
+            'Akhirnya kamu datang!', 0, 100, null],
+        3 => ['Anjing Husky', self::DONGHAI, self::DONGHAI, 'Kalahkan 1 Anjing Husky.',
+            'Anjing Husky itu mengacau lagi. Tolong usir dia.',
+            'Bagus, desa tenang lagi.', 10, 100, [11, 'Anjing Husky', 1]],
+        4 => ['Barang Hilang', self::DONGHAI, self::SEAMSTRESS, 'Temui Tiểu Duyệt.',
+            'Tiểu Duyệt mencarimu. Temuilah dia.',
+            'Đông Hải yang menyuruhmu ke sini, ya!', 0, 100, null],
+        5 => ['Rebut Ikat Kepala', self::SEAMSTRESS, self::SEAMSTRESS, 'Kalahkan 1 Pencuri.',
+            'Selagi kamu pingsan, ikat kepalamu dibawa kabur pencuri. Rebut kembali!',
+            'Ikat kepalamu kembali. Sekarang milikmu lagi.', 0, 400, [12, 'Pencuri', 1]],
+        6 => ['Air Sumur', self::SEAMSTRESS, self::WELL, 'Cari sumur desa.',
+            'Kamu masih lemas. Cari sumur desa dan minumlah airnya.',
+            'Setelah minum beberapa teguk, tenagamu terasa pulih.', 220, 0, null],
+        13 => ['Menuju Portal', self::WELL, self::CHIEF, 'Lapor ke Trưởng Thôn, lalu pergi ke portal.',
+            'Kamu sudah kuat. Pamitlah kepada Trưởng Thôn.',
+            'Pergilah ke portal: temui Hiên Tỷ di barat daya desa.', 210, 0, null],
         7 => ['Menuju Cổng Làng', self::CHIEF, self::CAPTAIN, 'Cari Quân Ca di Cổng Làng.',
             'Cổng Làng sedang diserang. Temui Hiên Tỷ di barat daya, lalu cari Quân Ca.',
             'Untung kamu datang tepat waktu!', 100, 100, null],
@@ -53,9 +57,6 @@ final class Quests
         11 => ['Mayat Berjalan', self::JENNY, self::CAPTAIN, 'Kalahkan 3 Xác Thối, lapor ke Quân Ca.',
             'Masih ada Xác Thối di ujung selatan. Habisi 3 ekor, lalu kabari Quân Ca.',
             'Cổng Làng sudah aman. Terima kasih, pahlawan!', 2100, 700, [6, 'Xác Thối', 3]],
-        12 => ['Barang Titipan', self::CHIEF, self::DONGHAI, 'Ambil barangmu di Đông Hải.',
-            'Barang-barangmu masih disimpan Đông Hải. Pergilah dan ambil kembali.',
-            'Ini barangmu. Kalau mau meninggalkan desa, temui Hiên Tỷ di barat daya.', 100, 100, null],
         // faksi Timur
         14 => ['Undangan Thục Sơn', self::ELDER, self::ZIYAN, 'Temui Tử Yên.',
             'Selamat datang, {1}! Terima kasih sudah datang ke pertemuan para pendekar. Tử Yên akan memandumu.',

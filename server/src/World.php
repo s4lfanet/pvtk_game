@@ -6,7 +6,7 @@ final class World
 {
     public const VILLAGE = 1;
     public const GATE = 2;
-    public const HALL = 3;                  // peta awal faksi Timur (Swordsman, Taoist)
+    public const HALL = 3;                  // lanjutan faksi Timur (Swordsman, Taoist)
     public const WIDTH = 28;                // tile @24px, sama untuk semua peta
     public const HEIGHT = 35;
     public const START = [13, 11];          // posisi awal di desa
@@ -101,7 +101,7 @@ final class World
         return [$objects, $blocked];
     }
 
-    /** Faksi Timur (job 1 Swordsman, 2 Taoist) mulai di Điện Đón Khách; lainnya di desa. */
+    /** Semua mulai di desa; dari portal, faksi Timur (job 1, 2) ke Điện Đón Khách, Barat ke Cổng Làng. */
     public static function isEastern(int $job): bool
     {
         return $job === 1 || $job === 2;

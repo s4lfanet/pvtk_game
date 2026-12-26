@@ -78,9 +78,9 @@ final class GameServer
             ->wByte(0)->wShort(0)
             ->wByte(0)->wInt(0);
         $east = World::isEastern((int)$a['job']);
-        if ($east !== ((int)$a['map'] === World::HALL)                          // peta milik faksi lain
+        if ((int)$a['map'] === ($east ? World::GATE : World::HALL)              // peta milik faksi lain
             || !World::canWalk((int)$a['map'], (int)$a['gx'], (int)$a['gy'])) {  // posisi lama kini tertutup
-            $map = $east ? World::HALL : World::VILLAGE;
+            $map = World::VILLAGE;
             [$a['map'], $a['gx'], $a['gy']] = [$map, ...World::START];
             $this->db->run('UPDATE actors SET map=?, gx=?, gy=? WHERE id=?', [$map, ...World::START, $a['id']]);
         }
@@ -119,7 +119,8 @@ final class GameServer
     {
         $id = (int)$a['id'];
         if ($flag & 1024) {
-            World::bytes($out, Monsters::npcData((int)$a['map'], $this->quests->signs($id), $this->quests->isNewbie($id)));
+            World::bytes($out, Monsters::npcData((int)$a['map'], $this->quests->signs($id), $this->quests->isNewbie($id),
+                World::isEastern((int)$a['job'])));
         }
         if ($flag & 2048) {
             Monsters::writeGroups($out);
@@ -138,7 +139,7 @@ final class GameServer
         $to = $p->short();
         $a = $this->actor($conn);
         $portal = Monsters::portal((int)$a['map'], $to);
-        if (!$portal) {
+        if (!$portal || $to === (World::isEastern((int)$a['job']) ? World::GATE : World::HALL)) {
             return $this->fail(10506, 'Tidak bisa pindah ke sana');
         }
         [, , $map, $x, $y] = $portal;

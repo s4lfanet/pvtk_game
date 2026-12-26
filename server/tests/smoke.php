@@ -103,31 +103,29 @@ file_put_contents(sys_get_temp_dir() . '/pvtk_enter.bin', call((new Packet(2))->
 $q = static fn(int $t, int $npc, int $id) => $t === 14503
     ? call((new Packet($t))->wShort($npc)->wShort($id)->wInt(-1))
     : call((new Packet($t))->wShort($npc)->wShort($id));
+$rantai = [[1, 6, 7, 0, 0], [2, 7, 13, 0, 0], [3, 13, 13, 11, 1], [4, 13, 8, 0, 0], [5, 8, 8, 12, 1], [6, 8, 10, 0, 0], [13, 10, 6, 0, 0]];
+$desa = static function (array $steps, string $label) use ($q, $s, $report): void {
+    foreach ($steps as [$id, $from, $to, $group, $need]) {
+        check("$label ambil quest $id", $q(14502, $from, $id)->byte() === 0);
+        if ($group) {
+            check("$label quest $id belum berburu ditolak", $q(14503, $to, $id)->byte() === 1);
+            fwrite($s, (new Packet(12501))->encode());
+            usleep(1100000);
+            call($report(150, $group));
+        }
+        check("$label selesai quest $id", $q(14503, $to, $id)->byte() === 0);
+    }
+};
 $offer = call((new Packet(14501))->wShort(6)->wByte(0)->wByte(0));
 file_put_contents(sys_get_temp_dir() . '/pvtk_quest.bin', $offer->encode());
-check('Trưởng Thôn menawarkan 4 quest', $offer->byte() === 4);
+check('Trưởng Thôn menawarkan 2 quest', $offer->byte() === 2);
 check('quest berantai tidak bisa dilompati', $q(14502, 7, 2)->byte() === 1);
 $r = $q(14502, 6, 1);
-check('tanda NPC dikirim setelah ambil', $r->byte() === 0 && $r->byte() === 12
-    && $r->byte() === 6 && $r->byte() === 0 && $r->byte() === 7 && $r->byte() === 1);
+check('tanda NPC dikirim setelah ambil', $r->byte() === 0 && $r->byte() === 12);
 check('batalkan quest', call((new Packet(14504))->wShort(1))->byte() === 0);
-foreach ([[1, 6, 7], [2, 7, 8], [3, 8, 9], [4, 9, 10], [5, 10, 6]] as [$id, $from, $to]) {
-    check("ambil quest $id", $q(14502, $from, $id)->byte() === 0);
-    check("lapor quest $id ke NPC salah ditolak", $q(14503, $from, $id)->byte() === 1);
-    check("selesai quest $id", $q(14503, $to, $id)->byte() === 0);
-}
+$desa($rantai, 'desa:');
 check('quest tidak bisa diulang', $q(14502, 6, 1)->byte() === 1);
-check('ambil quest 12', $q(14502, 6, 12)->byte() === 0);
-check('selesai quest 12', $q(14503, 13, 12)->byte() === 0);
-check('ambil quest berburu', $q(14502, 6, 6)->byte() === 0);
-check('belum berburu ditolak', $q(14503, 6, 6)->byte() === 1);
-for ($i = 0; $i < 3; $i++) {
-    fwrite($s, (new Packet(12501))->encode());
-    usleep(1100000);
-    call($report(150, 1));
-}
 file_put_contents(sys_get_temp_dir() . '/pvtk_enter.bin', call((new Packet(2))->wInt($actor))->encode());
-check('selesai quest berburu', $q(14503, 6, 6)->byte() === 0);
 
 // --- Cổng Làng: portal, auto-track lintas peta, quest lanjutan ---
 check('ambil quest 7', $q(14502, 6, 7)->byte() === 0);
@@ -149,7 +147,7 @@ foreach ([[8, 20, 21, 0, 0], [9, 21, 21, 4, 5], [10, 21, 21, 5, 4], [11, 21, 20,
 }
 check('pulang ke desa', call((new Packet(10506))->wShort(1)->wByte(0)->wByte(0)->wInt(64))->byte() === 0);
 
-// --- faksi Timur: Swordsman mulai di Điện Đón Khách ---
+// --- faksi Timur: mulai di desa, lalu portal ke Điện Đón Khách ---
 check('buat karakter Timur', call((new Packet(10002))->wByte(0)->wByte(0)->wByte(1)->wInt(1)->wInt(2)->wInt(3)->wStr("E$u")->wStr('dev'))->byte() === 0);
 $r = call(new Packet(10001));
 $r->byte();
@@ -159,7 +157,11 @@ $actor = (int)$dbh->query("SELECT id FROM actors WHERE name='E$u'")->fetchColumn
 $w = call((new Packet(2))->wInt($actor));
 file_put_contents(sys_get_temp_dir() . '/pvtk_timur.bin', $w->encode());
 check('karakter Timur masuk dunia', $w->byte() === 0);
-check('peta awal Timur', (int)$dbh->query("SELECT map FROM actors WHERE id=$actor")->fetchColumn() === 3);
+check('peta awal Timur: desa', (int)$dbh->query("SELECT map FROM actors WHERE id=$actor")->fetchColumn() === 1);
+$desa($rantai, 'Timur:');
+check('Timur tidak bisa ke Cổng Làng', call((new Packet(10506))->wShort(2)->wByte(0)->wByte(0)->wInt(64))->byte() !== 0);
+$r = call((new Packet(10506))->wShort(3)->wByte(0)->wByte(0)->wInt(64));
+check('Timur pindah ke Điện Đón Khách', $r->byte() === 0 && $r->int() === 3 && $r->byte() === 13 && $r->byte() === 11);
 foreach ([[14, 31, 30, 0, 0], [15, 30, 30, 7, 4], [16, 30, 31, 0, 0], [17, 31, 32, 8, 5], [18, 32, 33, 9, 4], [19, 33, 30, 10, 1]] as [$id, $from, $to, $group, $need]) {
     check("Timur: ambil quest $id", $q(14502, $from, $id)->byte() === 0);
     for ($i = 0; $group && $i < $need; $i++) {

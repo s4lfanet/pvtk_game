@@ -17,6 +17,9 @@ final class Monsters
         8 => ['Ma Ác Tăng', 528, 3, 130, 9, 15, 45, 12],
         9 => ['Giáo Yêu Bao Vây', 532, 5, 230, 14, 22, 85, 22],
         10 => ['Hợi Khởi', 536, 7, 420, 18, 28, 220, 80],
+        // desa (quest awal)
+        11 => ['Anjing Husky', 500, 1, 30, 3, 5, 5, 0],
+        12 => ['Pencuri', 504, 1, 45, 4, 7, 5, 0],
     ];
 
     // groupId => [id monster, posisi di arena]
@@ -31,11 +34,13 @@ final class Monsters
         8 => [8, [4]],
         9 => [9, [4]],
         10 => [10, [4]],
+        11 => [11, [4]],
+        12 => [12, [4]],
     ];
 
     // peta => [groupId, gx, gy]; ID NPC monster = urutan + 1
     private const SPAWNS = [
-        World::VILLAGE => [[1, 8, 24], [1, 19, 24], [2, 6, 28], [2, 21, 28], [3, 14, 29]],
+        World::VILLAGE => [[11, 8, 24], [12, 19, 24], [1, 6, 28], [2, 21, 28], [3, 14, 29]],   // maksimum 5: ID NPC warga mulai 6
         World::GATE => [[4, 7, 9], [4, 19, 9], [4, 9, 15], [4, 18, 17], [5, 5, 19], [5, 23, 12], [6, 6, 32], [6, 13, 32]],
         World::HALL => [[7, 7, 22], [7, 20, 22], [8, 6, 17], [8, 21, 17], [9, 8, 29], [9, 19, 29], [10, 14, 31]],
     ];
@@ -89,6 +94,9 @@ final class Monsters
     /** @return array{int,int,int,int,int}|null portal dari $from ke $to: [gx, gy, peta, x tiba, y tiba] */
     public static function portal(int $from, int $to): ?array
     {
+        if ($from === World::VILLAGE && $to === World::HALL) {   // Hiên Tỷ, faksi Timur
+            return [self::PEOPLE[12][3], self::PEOPLE[12][4], World::HALL, ...World::START];
+        }
         foreach (self::PORTALS as $id => [$map, $x, $y]) {
             if (self::PEOPLE[$id][0] === $from && $map === $to) {
                 return [self::PEOPLE[$id][3], self::PEOPLE[$id][4], $map, $x, $y];
@@ -98,7 +106,7 @@ final class Monsters
     }
 
     /** Data NPC (di-gzip) untuk NPC.parseNPCData; tipe 1 = monster di peta. */
-    public static function npcData(int $map, array $signs = [], bool $newbie = false): string
+    public static function npcData(int $map, array $signs = [], bool $newbie = false, bool $east = false): string
     {
         $utf = static fn(string $s) => pack('n', strlen($s)) . $s;
         $people = array_filter(self::PEOPLE, static fn($p) => $p[0] === $map);
@@ -120,7 +128,8 @@ final class Monsters
             if ($type === 2) {
                 $b .= $utf('Beli ramuan') . pack('n', Items::SHOP_ID);
             } elseif ($type === 3) {
-                [$to, $x, $y, $label] = self::PORTALS[$id];
+                [$to, $x, $y, $label] = $id === 12 && $east
+                    ? [World::HALL, ...World::START, 'Pergi ke Điện Đón Khách'] : self::PORTALS[$id];
                 $b .= $utf($label) . pack('nC2', $to, $x, $y);
             }
         }
