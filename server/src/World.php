@@ -10,7 +10,7 @@ final class World
     public const WIDTH = 28;                // tile @24px, sama untuk semua peta
     public const HEIGHT = 35;
     public const START = [13, 11];          // posisi awal di desa
-    public const NAMES = [self::VILLAGE => 'Làng Diệu Kỳ', self::GATE => 'Cổng Làng', self::HALL => 'Điện Đón Khách'];
+    public const NAMES = [self::VILLAGE => '世界村 Shijie Cun', self::GATE => '村口 Cunkou', self::HALL => '迎客殿 Yingke Dian'];
     private const FENCE_ROW = 21;           // sungai pemisah desa dan lapangan (dua baris)
 
     // Indeks => ID gambar di /map/1.pd (ada di dalam APK)
