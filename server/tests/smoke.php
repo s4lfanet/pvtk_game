@@ -1,0 +1,113 @@
+<?php
+declare(strict_types=1);
+// Meniru urutan paket klien. Jalankan saat server hidup: php tests/smoke.php
+require __DIR__ . '/../src/Packet.php';
+
+$s = stream_socket_client('tcp://127.0.0.1:30000', $n, $m, 5) ?: exit("server mati\n");
+stream_set_timeout($s, 5);
+
+function call(Packet $p): Packet
+{
+    global $s;
+    fwrite($s, $p->encode());
+    ['len' => $len, 'type' => $type] = unpack('nlen/ntype', stream_get_contents($s, 4));
+    return new Packet($type, $len > 4 ? stream_get_contents($s, $len - 4) : '');
+}
+function check(string $label, bool $ok): void
+{
+    echo ($ok ? 'OK   ' : 'GAGAL') . " $label\n";
+    if (!$ok) exit(1);
+}
+
+$u = 'uji' . random_int(1000, 999999);
+check('cek versi', call((new Packet(5000)))->byte() === 0);
+check('registrasi', call((new Packet(5001))->wStr($u)->wStr('rahasia1'))->byte() === 0);
+check('password salah ditolak', call((new Packet(5002))->wStr($u)->wStr('salah'))->byte() === 255);
+$r = call((new Packet(5002))->wStr($u)->wStr('rahasia1'));
+check('login', $r->byte() === 0);
+$ukey = $r->long(); $sid = $r->int();
+check('daftar server', call(new Packet(5007))->byte() === 1);
+check('masuk line', call((new Packet(1))->wLong($ukey)->wInt($sid))->byte() === 0);
+check('karakter kosong', call(new Packet(10001))->byte() === 0);
+$c = (new Packet(10002))->wByte(0)->wByte(0)->wByte(1)->wInt(1)->wInt(2)->wInt(3)->wStr("T$u")->wStr('dev');
+check('buat karakter', call($c)->byte() === 0);
+check('karakter tersimpan', call(new Packet(10001))->byte() === 1);
+
+$r = call(new Packet(10001));
+$r->byte(); $actor = $r->int();
+$w = call((new Packet(2))->wInt($actor));
+check('masuk dunia', $w->byte() === 0);
+file_put_contents(sys_get_temp_dir() . '/pvtk_enter.bin', $w->encode());
+fwrite($s, (new Packet(10504))->wByte(5)->wByte(6)->encode());
+$d = call((new Packet(10503))->wShort(1)->wByte(0)->wInt(15360)->wByte(0)->wByte(0));
+file_put_contents(sys_get_temp_dir() . '/pvtk_world.bin', $d->encode());
+$d->byte(); $d->int();
+check('posisi tersimpan', $d->byte() === 5 && $d->byte() === 6);
+check('data NPC, grup, monster', $d->int() === 7168);
+
+$report = fn(int $hp, int $group) => (new Packet(12502))->wInt(195)->wInt(100)->wInt($hp)->wInt(100)
+    ->wShort(1)->wShort($group)->wByte(0)->wByte(0);
+check('hadiah tanpa battle ditolak', call($report(100, 1))->byte() === 255);
+$battle = function (int $hp, int $group) use ($s, $report): Packet {
+    fwrite($s, (new Packet(12501))->encode());
+    usleep(1100000);
+    return call($report($hp, $group));
+};
+for ($i = 1; $i <= 5; $i++) {
+    $r = $battle(150, 1);
+    if ($i === 1) {
+        file_put_contents(sys_get_temp_dir() . '/pvtk_menang.bin', $r->encode());
+        check('menang dapat hadiah', $r->byte() === 2 && $r->int() === 5 && $r->int() === 20 && $r->byte() === 0);
+    }
+}
+file_put_contents(sys_get_temp_dir() . '/pvtk_naik.bin', $r->encode());
+check('naik level setelah 5 menang', $r->byte() === 2 && $r->int() === 5 && $r->int() === 20 && $r->byte() === 1
+    && $r->int() === 0 && $r->int() === 220);
+check('hadiah dobel ditolak', call($report(100, 1))->byte() === 255);
+check('kalah tanpa hadiah', $battle(0, 1)->byte() === 0);
+['len' => $len, 'type' => $type] = unpack('nlen/ntype', stream_get_contents($s, 4));
+$h = new Packet($type, stream_get_contents($s, $len - 4));
+file_put_contents(sys_get_temp_dir() . '/pvtk_pulih.bin', $h->encode());
+check('HP dipulihkan setelah kalah', $type === 10503 && $h->byte() === 0);
+
+$shop = call((new Packet(12004))->wShort(1));
+file_put_contents(sys_get_temp_dir() . '/pvtk_toko.bin', $shop->encode());
+check('daftar toko', $shop->byte() === 0 && $shop->byte() === 3);
+// uang: 50 awal + 5 menang x 5 = 75 silver
+check('beli ditolak bila kurang', call((new Packet(12005))->wShort(1)->wInt(2)->wByte(9)->wByte(0))->byte() === 255);
+$r = call((new Packet(12005))->wShort(1)->wInt(1)->wByte(3)->wByte(0));
+check('beli ramuan', $r->byte() === 0 && $r->int() === 1 && $r->short() === 0 && $r->byte() === 3
+    && $r->int() === 0 && $r->int() === 0 && $r->int() === 45);
+fwrite($s, (new Packet(12001))->wByte(0)->wByte(3)->wShort(30)->wByte(0)->encode());   // pakai 1
+fwrite($s, (new Packet(12501))->encode());
+usleep(1100000);
+call($report(150, 1)->wRaw('')); // menang (tanpa ronde)
+$w = call((new Packet(2))->wInt($actor));
+file_put_contents(sys_get_temp_dir() . '/pvtk_enter.bin', $w->encode());
+$r = call((new Packet(12006))->wShort(1)->wInt(1)->wShort(30)->wByte(2));
+check('jual sisa 2 (berarti 1 sudah terpakai)', $r->byte() === 0 && $r->int() === 54);
+check('tidak bisa jual lagi', call((new Packet(12006))->wShort(1)->wInt(1)->wShort(30)->wByte(1))->byte() === 255);
+call((new Packet(12005))->wShort(1)->wInt(1)->wByte(2)->wByte(0));
+fwrite($s, (new Packet(12501))->encode());
+usleep(1100000);
+$plan = (new Packet(12502))->wInt(195)->wInt(100)->wInt(100)->wInt(100)->wShort(1)->wShort(1)
+    ->wByte(0)->wByte(1)->wRaw("\x00\x00\x03\x03\x04\x1e");           // ronde 1: pakai barang slot 30
+call($plan);
+$r = call((new Packet(12006))->wShort(1)->wInt(1)->wShort(30)->wByte(2));
+check('ramuan yang dipakai di battle berkurang', $r->byte() === 255);
+call((new Packet(12006))->wShort(1)->wInt(1)->wShort(30)->wByte(1));
+call((new Packet(12005))->wShort(1)->wInt(3)->wByte(1)->wByte(0));
+file_put_contents(sys_get_temp_dir() . '/pvtk_enter.bin', call((new Packet(2))->wInt($actor))->encode());
+
+check('cek http', call(new Packet(5008))->byte() === 0);
+check('reset password diarahkan ke admin', call((new Packet(5009))->wStr('a')->wStr('b'))->byte() === 255);
+check('hapus karakter', call((new Packet(10003))->wInt($actor))->byte() === 0);
+$l = call(new Packet(10001));
+file_put_contents(sys_get_temp_dir() . '/pvtk_list.bin', $l->encode());
+check('yang dihapus tidak bisa masuk', call((new Packet(2))->wInt($actor))->byte() === 1);
+check('batal hapus', call((new Packet(10004))->wInt($actor))->byte() === 0);
+file_put_contents(sys_get_temp_dir() . '/pvtk_area.bin', call(new Packet(5007))->encode());
+$t = call(new Packet(5003));
+check('mode tamu', $t->byte() === 0);
+file_put_contents(sys_get_temp_dir() . '/pvtk_tamu.bin', $t->encode());
+check('karakter tamu', call((new Packet(10005))->wByte(0)->wByte(1))->byte() === 0);

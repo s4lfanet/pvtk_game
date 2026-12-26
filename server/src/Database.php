@@ -1,0 +1,36 @@
+<?php
+declare(strict_types=1);
+
+final class Database
+{
+    public readonly PDO $pdo;
+
+    public function __construct(string $path)
+    {
+        $this->pdo = new PDO('sqlite:' . $path, options: [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        ]);
+        $this->pdo->exec('CREATE TABLE IF NOT EXISTS accounts(
+            id INTEGER PRIMARY KEY, username TEXT UNIQUE COLLATE NOCASE, password TEXT)');
+        $this->pdo->exec('CREATE TABLE IF NOT EXISTS actors(
+            id INTEGER PRIMARY KEY, account_id INTEGER, name TEXT UNIQUE COLLATE NOCASE,
+            sex INTEGER, race INTEGER, job INTEGER, icon1 INTEGER, icon2 INTEGER, icon3 INTEGER,
+            level INTEGER DEFAULT 1)');
+        $this->pdo->exec('CREATE TABLE IF NOT EXISTS items(
+            actor_id INTEGER, slot INTEGER, item_id INTEGER, qty INTEGER, PRIMARY KEY(actor_id, slot))');
+        $cols = array_column($this->pdo->query('PRAGMA table_info(actors)')->fetchAll(), 'name');
+        foreach (['gx' => 9, 'gy' => 9, 'delete_at' => 0, 'exp' => 0, 'money' => 0] as $c => $default) {
+            if (!in_array($c, $cols, true)) {
+                $this->pdo->exec("ALTER TABLE actors ADD COLUMN $c INTEGER DEFAULT $default");
+            }
+        }
+    }
+
+    public function run(string $sql, array $args = []): PDOStatement
+    {
+        $st = $this->pdo->prepare($sql);
+        $st->execute($args);
+        return $st;
+    }
+}

@@ -1,0 +1,522 @@
+<?php
+declare(strict_types=1);
+
+final class GameServer
+{
+    private const MAX_ACTORS = 3;
+    private const DELETE_DELAY_MIN = 60; // jeda sebelum karakter benar-benar dihapus
+
+    /** @var array<int,array{account:int}> sesi: sessionID => data */
+    private array $sessions = [];
+
+    /** @var array<string,array{int,int}> ip => [jumlah gagal, waktu gagal pertama] */
+    private array $failed = [];
+
+    public readonly Social $social;
+    private readonly Items $items;
+
+    public function __construct(private Database $db, private array $config)
+    {
+        $this->social = new Social();
+        $this->items = new Items($db);
+    }
+
+    /** @param array $conn state per koneksi  @return Packet|null balasan */
+    public function handle(Packet $p, array &$conn): ?Packet
+    {
+        return match ($p->type) {
+            5000 => $this->checkEdition(),
+            5001 => $this->register($p),
+            5002 => $this->login($p, $conn),
+            5003 => $this->tourist($conn),
+            5007 => $this->serverList(),
+            5008 => (new Packet(5008))->wByte(0),
+            5009, 5010, 5011 => $this->fail($p->type, 'Reset password lewat admin server'),
+            10003 => $this->deleteActor($p, $conn),
+            10004 => $this->cancelDelete($p, $conn),
+            10005 => $this->touristActor($p, $conn),
+            1 => $this->enterLine($p, $conn),
+            10001 => $this->actorList($conn),
+            10002 => $this->createActor($p, $conn),
+            2 => $this->enterWorld($p, $conn),
+            10503 => $this->worldData($p, $conn),
+            12501 => $this->battleStart($conn),
+            12502 => $this->battleEnd($p, $conn),
+            12001 => $this->bag($p, $conn),
+            12004 => $this->shopList($p, $conn),
+            12005 => $this->shopBuy($p, $conn),
+            12006 => $this->shopSell($p, $conn),
+            10504 => $this->move($p, $conn),
+            10505 => $this->social->positions($conn['id']),
+            13509 => $this->chat($p, $conn),
+            16001 => null, // heartbeat
+            default => $this->unknown($p),
+        };
+    }
+
+    private function enterWorld(Packet $p, array &$conn): ?Packet
+    {
+        if (!isset($conn['account'])) {
+            return null;
+        }
+        $a = $this->db->run('SELECT * FROM actors WHERE id=? AND account_id=?', [$p->int(), $conn['account']])->fetch();
+        if (!$a || $a['delete_at']) {
+            return (new Packet(2))->wByte(1)->wStr('Karakter tidak ditemukan');
+        }
+        $conn['actor'] = (int)$a['id'];
+        // hasil, loginSetting, lalu 5 tarif (tipe uang + nilai) yang tidak dipakai dulu
+        $out = (new Packet(2))->wByte(0)->wInt(0)
+            ->wByte(0)->wInt(0)
+            ->wByte(0)->wInt(0)->wInt(0)
+            ->wByte(0)->wInt(0)
+            ->wByte(0)->wShort(0)
+            ->wByte(0)->wInt(0);
+        World::enter($out, $a, $this->items);
+        return $out;
+    }
+
+    private function chat(Packet $p, array $conn): ?Packet
+    {
+        $channel = $p->byte();
+        $text = $p->str();
+        $p->byte();
+        $target = $channel === 5 ? $p->int() : 0;
+        $this->social->chat($conn['id'], $channel, $text, $target);
+        return null;
+    }
+
+    private function worldData(Packet $p, array &$conn): ?Packet
+    {
+        if (!isset($conn['actor'])) {
+            return null;
+        }
+        $p->short();                                  // mapID klien
+        $p->byte();                                   // cek battle
+        $flag = $p->int() & (1024 | 2048 | 4096);     // NPC, grup monster, monster
+        $a = $this->actor($conn);
+        $reply = $this->block($a, $flag);
+        if ($flag & 1024) {
+            $data = Monsters::npcData();
+            $reply->wRaw(substr(pack('N', strlen($data)), 1) . $data);
+        }
+        if ($flag & 2048) {
+            Monsters::writeGroups($reply);
+        }
+        if ($flag & 4096) {
+            Monsters::writeTypes($reply);
+        }
+        $conn['send']($reply);                       // data dunia dulu,
+        $this->social->join($conn['id'], $conn['send'], $a); // baru pemain lain
+        return null;
+    }
+
+    private function actor(array $conn): array
+    {
+        return $this->db->run('SELECT * FROM actors WHERE id=?', [$conn['actor']])->fetch();
+    }
+
+    /** Awal paket 10503: hasil, peta, posisi, flag blok. */
+    private function block(array $a, int $flag): Packet
+    {
+        return (new Packet(10503))->wByte(0)->wInt(World::MAP_ID)
+            ->wByte((int)$a['gx'])->wByte((int)$a['gy'])->wInt($flag);
+    }
+
+    private function battleStart(array &$conn): ?Packet
+    {
+        if (isset($conn['actor'])) {
+            $conn['battle'] = microtime(true);
+        }
+        return null;
+    }
+
+    /**
+     * Pertarungan dihitung di klien; server hanya memeriksa hal dasar
+     * (ada awal battle, durasi wajar, grup dikenal) lalu memberi hadiah.
+     */
+    private function battleEnd(Packet $p, array &$conn): ?Packet
+    {
+        $started = $conn['battle'] ?? null;
+        unset($conn['battle']);
+        if (!isset($conn['actor']) || $started === null) {
+            return (new Packet(12502))->wByte(-1)->wStr('Battle tidak valid');
+        }
+        $p->int();                  // HP awal
+        $p->int();                  // MP awal
+        $hp = $p->int();
+        $p->int();                  // MP akhir
+        $p->short();                // seed
+        $group = $p->short();
+        $this->useInBattle($p, $conn['actor']);
+        if (!isset(Monsters::GROUPS[$group]) || microtime(true) - $started < 1.0) {
+            return (new Packet(12502))->wByte(-1)->wStr('Battle ditolak');
+        }
+        [$type, $positions] = Monsters::GROUPS[$group];
+        // buff, mercenary, pindah peta, buff negara
+        $tail = static fn(Packet $o) => $o->wByte(1)->wByte(0)->wByte(0)->wByte(1);
+
+        if ($hp <= 0) {             // kalah: tanpa hadiah, HP dipulihkan
+            $conn['send']($tail((new Packet(12502))->wByte(0)));
+            $a = $this->actor($conn);
+            $restore = $this->block($a, 2 | 16);
+            World::player($restore, $a);
+            $this->items->writeBag($restore, $conn['actor']);
+            return $restore;
+        }
+
+        $a = $this->actor($conn);
+        $count = count($positions);
+        $gainExp = Monsters::TYPES[$type][6] * $count;
+        $money = Monsters::TYPES[$type][7] * $count;
+        $level = (int)$a['level'];
+        $exp = (int)$a['exp'] + $gainExp;
+        $up = 0;
+        while ($level < 60 && $exp >= Stats::expMax($level)) {
+            $exp -= Stats::expMax($level);
+            $level++;
+            $up++;
+        }
+        $this->db->run('UPDATE actors SET level=?, exp=?, money=money+? WHERE id=?',
+            [$level, $exp, $money, $conn['actor']]);
+
+        $out = (new Packet(12502))->wByte(2)->wInt($money)->wInt($gainExp)->wByte($up);
+        if ($up) {
+            $out->wInt($exp)->wInt(Stats::expMax($level))->wShort(0)->wByte(0);
+        }
+        $out->wInt(0)->wByte(0)                               // magic exp, magic level
+            ->wByte(0)->wByte(0)                              // tas penuh, punya pet
+            ->wByte(1)->wShort($type)->wByte($count)          // monster terbunuh
+            ->wByte(0)->wByte(0)                              // escort, item
+            ->wByte(0);                                       // status misi NPC
+        return $tail($out);
+    }
+
+    /** Ramuan yang dipakai saat battle ikut dikurangi dari tas (aksi 3 = pakai barang). */
+    private function useInBattle(Packet $p, int $actor): void
+    {
+        try {
+            $pet = $p->byte();
+            $count = $p->byte() * ($pet ? 2 : 1);
+            for ($i = 0; $i < $count; $i++) {
+                $len = ($p->byte() << 16) | $p->short();
+                $plan = [];
+                for ($j = 0; $j < $len; $j++) {
+                    $plan[] = $p->byte();
+                }
+                if (($plan[0] ?? 0) === 3 && isset($plan[2])) {
+                    $this->items->remove($actor, $plan[2], 1);
+                }
+            }
+        } catch (UnderflowException) {
+            // laporan terpotong: abaikan sisanya
+        }
+    }
+
+    /** Operasi tas: 2 buang, 3 pakai, 8 pakai banyak. waitType 0 = klien tidak menunggu balasan. */
+    private function bag(Packet $p, array $conn): ?Packet
+    {
+        if (!isset($conn['actor'])) {
+            return null;
+        }
+        $wait = $p->byte();
+        $type = $p->byte();
+        $slot = $p->short();
+        $row = $this->items->row($conn['actor'], $slot);
+        $done = false;
+        if ($row && ($type === 2 || $type === 3)) {
+            $done = $this->items->remove($conn['actor'], $slot, $type === 2 ? (int)$row['qty'] : 1);
+        } elseif ($row && $type === 8) {
+            $p->byte();                                    // flag upgrade
+            $done = $this->items->remove($conn['actor'], $slot, $p->int());
+        }
+        if ($wait === 0) {
+            return null;
+        }
+        return $done ? (new Packet(12001))->wByte($wait)
+            : (new Packet(12001))->wByte(-1)->wStr('Barang tidak bisa dipakai');
+    }
+
+    private function shopList(Packet $p, array $conn): ?Packet
+    {
+        if (!isset($conn['actor'])) {
+            return null;
+        }
+        if ($p->short() !== Items::SHOP_ID) {
+            return (new Packet(12004))->wByte(1)->wStr('Toko belum tersedia');
+        }
+        $out = new Packet(12004);
+        Items::writeShop($out);
+        return $out;
+    }
+
+    private function shopBuy(Packet $p, array $conn): ?Packet
+    {
+        if (!isset($conn['actor'])) {
+            return null;
+        }
+        $shop = $p->short();
+        $id = $p->int();
+        $count = $p->byte();
+        if ($shop !== Items::SHOP_ID || !isset(Items::CATALOG[$id]) || $count < 1 || $count > 99) {
+            return $this->fail(12005, 'Pembelian tidak valid');
+        }
+        $price = Items::CATALOG[$id][3] * $count;
+        $a = $this->actor($conn);
+        if ($a['money'] < $price) {
+            return $this->fail(12005, 'Silver tidak cukup');
+        }
+        $this->db->pdo->beginTransaction();
+        if (!$this->items->add($conn['actor'], $id, $count)) {
+            $this->db->pdo->rollBack();
+            return $this->fail(12005, 'Tas penuh');
+        }
+        $this->db->run('UPDATE actors SET money=money-? WHERE id=?', [$price, $conn['actor']]);
+        $this->db->pdo->commit();
+        return (new Packet(12005))->wByte(0)->wInt($id)->wShort(0)->wByte($count)
+            ->wInt(0)->wInt(0)->wInt($a['money'] - $price)->wShort(0)->wShort(0);
+    }
+
+    private function shopSell(Packet $p, array $conn): ?Packet
+    {
+        if (!isset($conn['actor'])) {
+            return null;
+        }
+        $p->short();
+        $id = $p->int();
+        $slot = $p->short();
+        $count = $p->byte();
+        $row = $this->items->row($conn['actor'], $slot);
+        if (!$row || (int)$row['item_id'] !== $id || !$this->items->remove($conn['actor'], $slot, $count)) {
+            return $this->fail(12006, 'Barang tidak bisa dijual');
+        }
+        $this->db->run('UPDATE actors SET money=money+? WHERE id=?',
+            [intdiv(Items::CATALOG[$id][3], 4) * $count, $conn['actor']]);
+        return (new Packet(12006))->wByte(0)->wInt((int)$this->actor($conn)['money']);
+    }
+
+    private function move(Packet $p, array $conn): ?Packet
+    {
+        [$gx, $gy] = [$p->byte(), $p->byte()];
+        if (isset($conn['actor']) && $gx < World::SIZE && $gy < World::SIZE) {
+            $this->db->run('UPDATE actors SET gx=?, gy=? WHERE id=?', [$gx, $gy, $conn['actor']]);
+            $this->social->moved($conn['id'], $gx, $gy);
+        }
+        return null;
+    }
+
+    private function unknown(Packet $p): ?Packet
+    {
+        echo "  [belum diimplementasi] opcode {$p->type}\n";
+        return null;
+    }
+
+    private function fail(int $type, string $msg): Packet
+    {
+        return (new Packet($type))->wByte(-1)->wStr($msg);
+    }
+
+    private function checkEdition(): Packet
+    {
+        $out = (new Packet(5000))->wByte(0)->wByte(0);   // isPass, flag
+        $notice = $this->config['notice'];
+        if ($notice === '') {
+            $out->wByte(0);
+        } else {
+            $out->wByte(1)->wStr($this->config['name'])->wStr($notice)->wStr('');
+        }
+        return $out->wStr('');                            // IP baru: tidak diganti
+    }
+
+    private function register(Packet $p): Packet
+    {
+        if (!$this->config['open_register']) {
+            return $this->fail(5001, 'Registrasi ditutup, minta akun ke admin');
+        }
+        $user = trim($p->str());
+        $pass = $p->str();
+        if (!preg_match('/^\w{4,20}$/u', $user) || strlen($pass) < 4) {
+            return $this->fail(5001, 'Username 4-20 huruf/angka, password minimal 4');
+        }
+        if ($this->db->run('SELECT 1 FROM accounts WHERE username=?', [$user])->fetch()) {
+            return $this->fail(5001, 'Username sudah dipakai');
+        }
+        $this->db->run('INSERT INTO accounts(username,password) VALUES(?,?)',
+            [$user, password_hash($pass, PASSWORD_DEFAULT)]);
+        return (new Packet(5001))->wByte(0);
+    }
+
+    private function login(Packet $p, array &$conn): Packet
+    {
+        $user = trim($p->str());
+        $pass = $p->str();
+        $ip = $conn['ip'] ?? '?';
+        [$n, $since] = $this->failed[$ip] ?? [0, time()];
+        if (time() - $since > 600) {
+            [$n, $since] = [0, time()];
+        }
+        if ($n >= 10) {
+            return $this->fail(5002, 'Terlalu banyak percobaan, coba lagi 10 menit');
+        }
+        $acc = $this->db->run('SELECT * FROM accounts WHERE username=?', [$user])->fetch();
+        if (!$acc || !password_verify($pass, $acc['password'])) {
+            $this->failed[$ip] = [$n + 1, $since];
+            return $this->fail(5002, 'Username atau password salah');
+        }
+        $sid = $this->newSession((int)$acc['id'], $conn);
+        return (new Packet(5002))->wByte(0)
+            ->wLong((int)$acc['id'])   // ukey
+            ->wInt($sid)
+            ->wStr($this->config['public_ip'])
+            ->wInt(0);                 // loginSetting
+    }
+
+    private function newSession(int $account, array &$conn): int
+    {
+        $sid = random_int(1, 0x7FFFFFFF);
+        $this->sessions[$sid] = ['account' => $account];
+        $conn['account'] = $account;
+        return $sid;
+    }
+
+    /** "Main tanpa akun": hanya bila registrasi dibuka. */
+    private function tourist(array &$conn): Packet
+    {
+        if (!$this->config['open_register']) {
+            return $this->fail(5003, 'Mode tamu ditutup, minta akun ke admin');
+        }
+        $user = 'tamu' . random_int(100000, 999999);
+        $pass = bin2hex(random_bytes(4));
+        $this->db->run('INSERT INTO accounts(username,password) VALUES(?,?)',
+            [$user, password_hash($pass, PASSWORD_DEFAULT)]);
+        $id = (int)$this->db->pdo->lastInsertId();
+        $sid = $this->newSession($id, $conn);
+        $out = (new Packet(5003))->wByte(0)->wStr($user)->wStr($pass)
+            ->wLong($id)->wInt($sid)->wStr($this->config['public_ip']);
+        $this->writeArea($out);
+        $this->writeLine($out);
+        return $out;
+    }
+
+    private function touristActor(Packet $p, array $conn): ?Packet
+    {
+        if (!isset($conn['account'])) {
+            return null;
+        }
+        [$sex] = [$p->byte(), $p->byte()];
+        if ($this->db->run('SELECT COUNT(*) FROM actors WHERE account_id=?', [$conn['account']])->fetchColumn() > 0) {
+            return $this->fail(10005, 'Akun tamu sudah punya karakter');
+        }
+        $this->db->run('INSERT INTO actors(account_id,name,sex,race,job,icon1,icon2,icon3,money) VALUES(?,?,?,0,0,0,0,0,50)',
+            [$conn['account'], 'Tamu' . random_int(10000, 99999), $sex]);
+        return (new Packet(10005))->wByte(0)->wInt((int)$this->db->pdo->lastInsertId());
+    }
+
+    private function deleteActor(Packet $p, array $conn): ?Packet
+    {
+        if (!isset($conn['account'])) {
+            return null;
+        }
+        $st = $this->db->run('UPDATE actors SET delete_at=? WHERE id=? AND account_id=? AND delete_at=0',
+            [time() + self::DELETE_DELAY_MIN * 60, $p->int(), $conn['account']]);
+        return $st->rowCount()
+            ? (new Packet(10003))->wByte(0)->wShort(self::DELETE_DELAY_MIN)
+            : (new Packet(10003))->wByte(1)->wStr('Karakter tidak bisa dihapus');
+    }
+
+    private function cancelDelete(Packet $p, array $conn): ?Packet
+    {
+        if (!isset($conn['account'])) {
+            return null;
+        }
+        $st = $this->db->run('UPDATE actors SET delete_at=0 WHERE id=? AND account_id=? AND delete_at>?',
+            [$p->int(), $conn['account'], time()]);
+        return $st->rowCount()
+            ? (new Packet(10004))->wByte(0)
+            : (new Packet(10004))->wByte(1)->wStr('Karakter tidak bisa dipulihkan');
+    }
+
+    private function writeArea(Packet $out): void
+    {
+        $out->wShort(1)->wStr($this->config['name'])->wByte(0)->wByte(0)->wStr('')->wStr('')->wByte(0);
+    }
+
+    private function writeLine(Packet $out): void
+    {
+        $url = "socket://{$this->config['public_ip']}:{$this->config['port']}";
+        $out->wShort(1)->wStr('Line 1')->wStr($url)->wStr($url)
+            ->wStr("http://{$this->config['public_ip']}:8079/A?")->wByte(0)->wStr('');
+    }
+
+    private function serverList(): Packet
+    {
+        $out = (new Packet(5007))->wByte(1);   // jumlah area
+        $this->writeArea($out);
+        $out->wByte(1);                        // jumlah line
+        $this->writeLine($out);
+        return $out;
+    }
+
+    private function enterLine(Packet $p, array &$conn): Packet
+    {
+        $ukey = $p->long();
+        $sid = $p->int();
+        if (($this->sessions[$sid]['account'] ?? null) !== $ukey) {
+            return $this->fail(1, 'Sesi tidak valid, silakan login ulang');
+        }
+        $conn['account'] = $ukey;
+        return (new Packet(1))->wByte(0);
+    }
+
+    private function writeActor(Packet $out, array $a): void
+    {
+        $out->wInt((int)$a['id'])->wStr($a['name'])
+            ->wByte((int)$a['sex'])->wByte((int)$a['race'])->wByte((int)$a['job'])
+            ->wByte((int)$a['level'])->wByte(0)->wStr($this->config['start_map_name'])
+            ->wInt((int)$a['icon1'])->wInt((int)$a['icon2'])->wInt((int)$a['icon3'])
+            ->wInt($a['delete_at'] ? 4 : 0); // status: bit 4 = menunggu dihapus
+        if ($a['delete_at']) {
+            $out->wShort(max(0, (int)ceil(($a['delete_at'] - time()) / 60)));
+        }
+    }
+
+    private function actorList(array $conn): ?Packet
+    {
+        if (!isset($conn['account'])) {
+            return null;
+        }
+        $this->social->leave($conn['id']); // kembali ke layar pilih karakter
+        $this->db->run('DELETE FROM items WHERE actor_id IN (SELECT id FROM actors WHERE delete_at>0 AND delete_at<=?)', [time()]);
+        $this->db->run('DELETE FROM actors WHERE delete_at>0 AND delete_at<=?', [time()]);
+        $rows = $this->db->run('SELECT * FROM actors WHERE account_id=? ORDER BY id LIMIT ' . self::MAX_ACTORS,
+            [$conn['account']])->fetchAll();
+        $out = (new Packet(10001))->wByte(count($rows));
+        foreach ($rows as $a) {
+            $this->writeActor($out, $a);
+        }
+        return $out;
+    }
+
+    private function createActor(Packet $p, array $conn): ?Packet
+    {
+        if (!isset($conn['account'])) {
+            return null;
+        }
+        [$sex, $race, $job] = [$p->byte(), $p->byte(), $p->byte()];
+        [$i1, $i2, $i3] = [$p->int(), $p->int(), $p->int()];
+        $name = trim($p->str());
+        $count = $this->db->run('SELECT COUNT(*) FROM actors WHERE account_id=?', [$conn['account']])->fetchColumn();
+        if ($count >= self::MAX_ACTORS) {
+            return $this->fail(10002, 'Slot karakter penuh');
+        }
+        if (mb_strlen($name) < 2 || mb_strlen($name) > 12
+            || $this->db->run('SELECT 1 FROM actors WHERE name=?', [$name])->fetch()) {
+            return $this->fail(10002, 'Nama tidak valid atau sudah dipakai');
+        }
+        $this->db->run('INSERT INTO actors(account_id,name,sex,race,job,icon1,icon2,icon3,money) VALUES(?,?,?,?,?,?,?,?,50)',
+            [$conn['account'], $name, $sex, $race, $job, $i1, $i2, $i3]);
+        $a = $this->db->run('SELECT * FROM actors WHERE id=?', [$this->db->pdo->lastInsertId()])->fetch();
+        $out = (new Packet(10002))->wByte(0);
+        $this->writeActor($out, $a);
+        return $out;
+    }
+}
