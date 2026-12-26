@@ -46,6 +46,8 @@ final class GameServer
             12502 => $this->battleEnd($p, $conn),
             12001 => $this->bag($p, $conn),
             14501, 14502, 14503, 14504 => $this->quest($p, $conn),
+            10506 => $this->jumpMap($p, $conn),
+            10518 => $this->autoMove($p, $conn),
             10535 => (new Packet(10535))->wByte(0),   // tidak ada sprite tambahan
             12004 => $this->shopList($p, $conn),
             12005 => $this->shopBuy($p, $conn),
@@ -75,9 +77,9 @@ final class GameServer
             ->wByte(0)->wInt(0)
             ->wByte(0)->wShort(0)
             ->wByte(0)->wInt(0);
-        if (!World::canWalk((int)$a['gx'], (int)$a['gy'])) {   // posisi lama kini tertutup
-            [$a['gx'], $a['gy']] = World::START;
-            $this->db->run('UPDATE actors SET gx=?, gy=? WHERE id=?', [...World::START, $a['id']]);
+        if (!World::canWalk((int)$a['map'], (int)$a['gx'], (int)$a['gy'])) {   // posisi lama kini tertutup
+            [$a['map'], $a['gx'], $a['gy']] = [World::VILLAGE, ...World::START];
+            $this->db->run('UPDATE actors SET map=?, gx=?, gy=? WHERE id=?', [World::VILLAGE, ...World::START, $a['id']]);
         }
         World::enter($out, $a, $this->items, $this->quests);
         return $out;
@@ -103,18 +105,50 @@ final class GameServer
         $flag = $p->int() & (1024 | 2048 | 4096);     // NPC, grup monster, monster
         $a = $this->actor($conn);
         $reply = $this->block($a, $flag);
-        if ($flag & 1024) {
-            $data = Monsters::npcData($this->quests->signs($conn['actor']), $this->quests->isNewbie($conn['actor']));
-            $reply->wRaw(substr(pack('N', strlen($data)), 1) . $data);
-        }
-        if ($flag & 2048) {
-            Monsters::writeGroups($reply);
-        }
-        if ($flag & 4096) {
-            Monsters::writeTypes($reply);
-        }
+        $this->mapBlocks($reply, $a, $flag);
         $conn['send']($reply);                       // data dunia dulu,
         $this->social->join($conn['id'], $conn['send'], $a); // baru pemain lain
+        return null;
+    }
+
+    /** Blok 1024 NPC, 2048 grup monster, 4096 monster. */
+    private function mapBlocks(Packet $out, array $a, int $flag): void
+    {
+        $id = (int)$a['id'];
+        if ($flag & 1024) {
+            World::bytes($out, Monsters::npcData((int)$a['map'], $this->quests->signs($id), $this->quests->isNewbie($id)));
+        }
+        if ($flag & 2048) {
+            Monsters::writeGroups($out);
+        }
+        if ($flag & 4096) {
+            Monsters::writeTypes($out);
+        }
+    }
+
+    /** Pindah peta lewat portal (10506). Posisi tiba ditentukan server. */
+    private function jumpMap(Packet $p, array &$conn): ?Packet
+    {
+        if (!isset($conn['actor'])) {
+            return null;
+        }
+        $to = $p->short();
+        $a = $this->actor($conn);
+        $portal = Monsters::portal((int)$a['map'], $to);
+        if (!$portal) {
+            return $this->fail(10506, 'Tidak bisa pindah ke sana');
+        }
+        [, , $map, $x, $y] = $portal;
+        $this->social->leave($conn['id']);
+        $this->db->run('UPDATE actors SET map=?, gx=?, gy=? WHERE id=?', [$map, $x, $y, $conn['actor']]);
+        $a = $this->actor($conn);
+        // pemain(64, kosong), peta(256), NPC, grup, monster
+        $out = (new Packet(10506))->wByte(0)->wInt($map)->wByte($x)->wByte($y)->wInt(64 | 256 | 1024 | 2048 | 4096)
+            ->wShort(0)->wShort(0);
+        World::writeMap($out, $map);
+        $this->mapBlocks($out, $a, 1024 | 2048 | 4096);
+        $conn['send']($out);
+        $this->social->join($conn['id'], $conn['send'], $a);
         return null;
     }
 
@@ -126,7 +160,7 @@ final class GameServer
     /** Awal paket 10503: hasil, peta, posisi, flag blok. */
     private function block(array $a, int $flag): Packet
     {
-        return (new Packet(10503))->wByte(0)->wInt(World::MAP_ID)
+        return (new Packet(10503))->wByte(0)->wInt((int)$a['map'])
             ->wByte((int)$a['gx'])->wByte((int)$a['gy'])->wInt($flag);
     }
 
@@ -260,6 +294,17 @@ final class GameServer
         };
     }
 
+    private function autoMove(Packet $p, array $conn): ?Packet
+    {
+        if (!isset($conn['actor'])) {
+            return null;
+        }
+        $mode = $p->byte();
+        $arg = $p->short();                          // mode 1: peta, mode 2: ID quest
+        $npc = $mode === 1 ? $p->byte() : 0;
+        return $this->quests->route($conn['actor'], (int)$this->actor($conn)['map'], $mode, $arg, $npc);
+    }
+
     private function shopList(Packet $p, array $conn): ?Packet
     {
         if (!isset($conn['actor'])) {
@@ -321,7 +366,7 @@ final class GameServer
     private function move(Packet $p, array $conn): ?Packet
     {
         [$gx, $gy] = [$p->byte(), $p->byte()];
-        if (isset($conn['actor']) && World::canWalk($gx, $gy)) {
+        if (isset($conn['actor']) && World::canWalk((int)$this->actor($conn)['map'], $gx, $gy)) {
             $this->db->run('UPDATE actors SET gx=?, gy=? WHERE id=?', [$gx, $gy, $conn['actor']]);
             $this->social->moved($conn['id'], $gx, $gy);
         }

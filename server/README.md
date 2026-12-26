@@ -26,17 +26,17 @@ Sudah: cek versi + pengumuman (PVTK_NOTICE), registrasi, login, mode tamu (bila 
 daftar server, daftar/buat/hapus/pulihkan karakter, masuk peta contoh, simpan posisi.
 Pemain lain terlihat dan bergerak; chat World, Area, dan pribadi.
 Reset/cari password dari game dijawab "lewat admin" (pakai adduser.php untuk ganti password).
-Monster di Desa Awal: Kucing Liar (Lv1), Rubah Hutan (Lv3), Roh Api (Lv5). Sentuh untuk bertarung.
+Monster di desa: Kucing Liar (Lv1), Rubah Hutan (Lv3), Roh Api (Lv5). Sentuh untuk bertarung.
 Menang: EXP + uang, level naik (HP/MP ikut naik). Kalah: HP/MP dipulihkan. HP/MP penuh saat masuk dunia.
 Atribut awal per kelas (Swordsman, Taoist, Warrior, Mage). Angka monster, EXP, dan atribut buatan sendiri.
 Battle dihitung di HP, server hanya cek dasar, jadi bisa dicurangi: hanya untuk teman yang dipercaya.
 
-NPC: Tetua Desa (bicara) dan Pedagang (toko). Ramuan HP kecil/besar dan MP: beli, pakai, jual, buang.
-Pemakaian ramuan di battle ikut mengurangi tas. Karakter baru mulai dengan 50 silver.
+Peta: Làng Diệu Kỳ (desa awal) dan Cổng Làng, dihubungkan NPC Penjaga Gerbang (ujung selatan desa).
+Quest: 6 quest desa lalu 5 quest Cổng Làng (Quân Ca, Trân Ni, monster Lv4-8). Tombol Auto-Track jalan, juga lintas peta.
+NPC toko menjual ramuan HP kecil/besar dan MP. Karakter baru mulai dengan 50 silver.
 
-Parser asli APK sudah membaca data dunia, NPC, toko, tas, dan monster tanpa sisa byte.
-Layar hadiah battle dan tampilan sprite belum bisa diuji di sini. Belum dicoba di HP sama sekali.
-Belum: chat negara/tim/aliansi, skill, perlengkapan, quest, party, pembagian poin atribut.
+Peta, cerita quest, dan angka monster buatan sendiri (nama NPC mengikuti teks di APK).
+Belum: chat negara/tim/aliansi, skill, perlengkapan, party, pembagian poin atribut.
 Opcode yang belum ditangani tercatat di `journalctl -u pvtk` sebagai [belum diimplementasi].
 
 Untuk pribadi dan teman dekat. Lalu lintas game tidak terenkripsi: pakai password khusus.

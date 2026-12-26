@@ -2,13 +2,14 @@
 declare(strict_types=1);
 
 /**
- * Rantai quest Làng Diệu Kỳ. Nama tokoh dan urutan diambil dari kamus teks di APK;
+ * Rantai quest Làng Diệu Kỳ dan Cổng Làng. Nama tokoh dan urutan diambil dari kamus teks di APK;
  * urutan persisnya perkiraan, kalimat ditulis ulang, dan hadiah buatan sendiri.
  */
 final class Quests
 {
     // ID NPC di peta (lanjutan setelah monster)
-    public const CHIEF = 6, HUNTER = 7, SEAMSTRESS = 8, YOUTH = 9, WELL = 10, MERCHANT = 11;
+    public const CHIEF = 6, HUNTER = 7, SEAMSTRESS = 8, YOUTH = 9, WELL = 10;
+    public const CAPTAIN = 20, JENNY = 21;
 
     // id => [judul, NPC pemberi, NPC tujuan, ringkasan, tawaran, ucapan selesai, exp, silver, [monster, nama, jumlah]|null]
     private const LIST = [
@@ -21,8 +22,8 @@ final class Quests
         3 => ['Pesan Hati', self::SEAMSTRESS, self::YOUTH, 'Sampaikan pesan ke Chàng Sầu.',
             'Boleh minta tolong? Sampaikan perasaanku kepada Chàng Sầu. Dia ada di sisi barat desa.',
             'Benarkah? Tolong sampaikan terima kasihku kepada Tiểu Duyệt.', 40, 30, null],
-        4 => ['Air Penyembuh', self::YOUTH, self::WELL, 'Pergi ke sumur.',
-            'Trưởng Thôn berpesan agar kamu mengambil air di Sumur. Air sumur desa ini bisa memulihkan tenaga.',
+        4 => ['Air Penyembuh', self::YOUTH, self::WELL, 'Temui Penjaga Sumur.',
+            'Trưởng Thôn berpesan agar kamu mengambil air di sumur. Temui Penjaga Sumur di dekatnya.',
             'Kamu mengisi seember air dengan ember kayu di samping sumur.', 40, 20, null],
         5 => ['Antar Air', self::WELL, self::CHIEF, 'Bawa air ke Trưởng Thôn.',
             'Ember sudah penuh. Serahkan air ini kepada Trưởng Thôn.',
@@ -30,6 +31,21 @@ final class Quests
         6 => ['Latihan Pertama', self::CHIEF, self::CHIEF, 'Kalahkan 3 Kucing Liar di selatan gerbang.',
             'Sebelum pergi lebih jauh, latih dirimu. Kalahkan 3 Kucing Liar di lapangan selatan gerbang, lalu kembali.',
             'Bagus sekali. Kamu sudah siap menghadapi dunia.', 120, 80, [1, 'Kucing Liar', 3]],
+        7 => ['Menuju Cổng Làng', self::CHIEF, self::CAPTAIN, 'Cari Quân Ca di Cổng Làng.',
+            'Cổng Làng sedang diserang. Temui Penjaga Gerbang di selatan lapangan, lalu cari Quân Ca.',
+            'Untung kamu datang tepat waktu!', 120, 60, null],
+        8 => ['Kabar untuk Trân Ni', self::CAPTAIN, self::JENNY, 'Temui Trân Ni di pos komando.',
+            'Trân Ni sedang menyusun pasukan di pos komando sebelah selatan. Laporkan dirimu kepadanya.',
+            'Kamu bantuan dari desa? Bagus!', 150, 60, null],
+        9 => ['Iblis Mengamuk', self::JENNY, self::JENNY, 'Kalahkan 5 Tiểu Ác Ma.',
+            'Iblis kecil di Cổng Làng mengamuk. Kalahkan 5 Tiểu Ác Ma lalu lapor padaku.',
+            'Gerakanmu hebat. Kita teruskan!', 300, 120, [4, 'Tiểu Ác Ma', 5]],
+        10 => ['Prajurit Tà Linh', self::JENNY, self::JENNY, 'Kalahkan 4 Lính Tà Linh.',
+            'Pengikut Tà Linh sudah menembus barisan kita. Kalahkan 4 Lính Tà Linh.',
+            'Barisan mereka mulai goyah.', 450, 180, [5, 'Lính Tà Linh', 4]],
+        11 => ['Mayat Berjalan', self::JENNY, self::CAPTAIN, 'Kalahkan 3 Xác Thối, lapor ke Quân Ca.',
+            'Masih ada Xác Thối di ujung selatan. Habisi 3 ekor, lalu kabari Quân Ca.',
+            'Cổng Làng sudah aman. Terima kasih, pahlawan!', 700, 300, [6, 'Xác Thối', 3]],
     ];
 
     // tanda di atas kepala NPC
@@ -55,7 +71,7 @@ final class Quests
     public function signs(int $actor): array
     {
         $state = $this->state($actor);
-        $signs = array_fill_keys([self::CHIEF, self::HUNTER, self::SEAMSTRESS, self::YOUTH, self::WELL], 0);
+        $signs = array_fill_keys([self::CHIEF, self::HUNTER, self::SEAMSTRESS, self::YOUTH, self::WELL, self::CAPTAIN, self::JENNY], 0);
         $rank = [0 => 0, self::SIGN_DOING => 1, self::SIGN_AVAILABLE => 2, self::SIGN_SUBMIT => 3];
         $mark = static function (int $npc, int $sign) use (&$signs, $rank): void {
             if ($rank[$sign] > $rank[$signs[$npc]]) {
@@ -105,9 +121,9 @@ final class Quests
     private static function blob(int $id, int $kills): string
     {
         [$name, , $target, $summary, $offer, $done, $exp, $silver, $kill] = self::LIST[$id];
-        [$gx, $gy] = Monsters::position($target);
+        [$map, $gx, $gy] = Monsters::position($target);
         $b = pack('n', $id) . self::utf($name) . pack('C', 1) . self::utf($summary) . self::utf($offer)
-            . pack('n2C', self::SHOW_GUIDE | ($id === 1 ? self::GUIDE_MISSION : 0), World::MAP_ID, $target) . pack('nC2', World::MAP_ID, $gx, $gy)
+            . pack('n2C', self::SHOW_GUIDE | ($id === 1 ? self::GUIDE_MISSION : 0), $map, $target) . pack('nC2', $map, $gx, $gy)
             . self::utf($offer) . self::utf($summary) . self::utf($done)
             . pack('Nn2', $exp, 0, $silver) . pack('C2', 0, 0);   // tanpa hadiah barang
         if ($id > 1) {                                             // syarat terima: quest sebelumnya selesai
@@ -125,7 +141,7 @@ final class Quests
     /** Blok 4 (bit quest selesai) dan blok 8 (quest yang sedang diambil). */
     public function writeState(Packet $p, int $actor): void
     {
-        $bits = [0, 0];
+        $bits = [0, 0, 0];
         $active = [];
         foreach ($this->state($actor) as $id => $s) {
             if ($s['done']) {
@@ -198,6 +214,42 @@ final class Quests
         return $out->wInt(0)->wByte(0)                          // magic exp, magic level
             ->wByte(0)->wByte(0)->wByte(0)                      // pet, barang hilang, barang baru
             ->wByte(0)->wByte(0);                               // kota, hadiah khusus
+    }
+
+    /**
+     * Balasan auto-track (10518): langkah lewat portal (bila beda peta) lalu titik akhir.
+     * $mode 1 = ke NPC tertentu, 2 = ke tujuan quest.
+     */
+    public function route(int $actor, int $from, int $mode, int $arg, int $npc = 0): Packet
+    {
+        $goal = null;
+        if ($mode === 2 && isset(self::LIST[$arg])) {
+            $s = $this->state($actor)[$arg] ?? null;
+            $q = self::LIST[$arg];
+            $npc = $s === null ? $q[1] : $q[2];
+            if ($s && !$s['done'] && $q[8] && $s['kills'] < $q[8][2]) {   // masih berburu
+                foreach (array_keys(World::NAMES) as $map) {
+                    $at = Monsters::spawnOf($map, $q[8][0]);
+                    if ($at) {
+                        $goal = [$map, ...$at];
+                        break;
+                    }
+                }
+            }
+        }
+        if (!$goal && in_array($npc, [self::CHIEF, self::HUNTER, self::SEAMSTRESS, self::YOUTH, self::WELL, self::CAPTAIN, self::JENNY], true)) {
+            $goal = Monsters::position($npc);
+        }
+        $hop = $goal && $goal[0] !== $from ? Monsters::portal($from, $goal[0]) : null;
+        if (!$goal || ($goal[0] !== $from && !$hop)) {
+            return (new Packet(10518))->wByte(-1)->wStr('Tujuan tidak ditemukan');
+        }
+        $out = (new Packet(10518))->wByte(0)->wByte($hop ? 1 : 0);
+        if ($hop) {
+            [$gx, $gy, $map, $x, $y] = $hop;
+            $out->wByte($gx)->wByte($gy)->wShort($map)->wByte($x)->wByte($y);
+        }
+        return $out->wByte($goal[1])->wByte($goal[2]);
     }
 
     /** Catat monster yang dikalahkan untuk quest berburu. */

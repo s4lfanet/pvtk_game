@@ -105,10 +105,10 @@ $q = static fn(int $t, int $npc, int $id) => $t === 14503
     : call((new Packet($t))->wShort($npc)->wShort($id));
 $offer = call((new Packet(14501))->wShort(6)->wByte(0)->wByte(0));
 file_put_contents(sys_get_temp_dir() . '/pvtk_quest.bin', $offer->encode());
-check('Trưởng Thôn menawarkan 2 quest', $offer->byte() === 2);
+check('Trưởng Thôn menawarkan 3 quest', $offer->byte() === 3);
 check('quest berantai tidak bisa dilompati', $q(14502, 7, 2)->byte() === 1);
 $r = $q(14502, 6, 1);
-check('tanda NPC dikirim setelah ambil', $r->byte() === 0 && $r->byte() === 5
+check('tanda NPC dikirim setelah ambil', $r->byte() === 0 && $r->byte() === 7
     && $r->byte() === 6 && $r->byte() === 0 && $r->byte() === 7 && $r->byte() === 1);
 check('batalkan quest', call((new Packet(14504))->wShort(1))->byte() === 0);
 foreach ([[1, 6, 7], [2, 7, 8], [3, 8, 9], [4, 9, 10], [5, 10, 6]] as [$id, $from, $to]) {
@@ -126,6 +126,26 @@ for ($i = 0; $i < 3; $i++) {
 }
 file_put_contents(sys_get_temp_dir() . '/pvtk_enter.bin', call((new Packet(2))->wInt($actor))->encode());
 check('selesai quest berburu', $q(14503, 6, 6)->byte() === 0);
+
+// --- Cổng Làng: portal, auto-track lintas peta, quest lanjutan ---
+check('ambil quest 7', $q(14502, 6, 7)->byte() === 0);
+$r = call((new Packet(10518))->wByte(2)->wShort(7));
+check('auto-track lewat portal', $r->byte() === 0 && $r->byte() === 1 && $r->byte() === 14 && $r->byte() === 31
+    && $r->short() === 2 && $r->byte() === 14 && $r->byte() === 6 && $r->byte() === 13 && $r->byte() === 23);
+$r = call((new Packet(10506))->wShort(2)->wByte(0)->wByte(0)->wInt(64));
+file_put_contents(sys_get_temp_dir() . '/pvtk_lompat.bin', $r->encode());
+check('pindah ke Cổng Làng', $r->byte() === 0 && $r->int() === 2 && $r->byte() === 14 && $r->byte() === 6);
+check('selesai quest 7', $q(14503, 20, 7)->byte() === 0);
+foreach ([[8, 20, 21, 0, 0], [9, 21, 21, 4, 5], [10, 21, 21, 5, 4], [11, 21, 20, 6, 3]] as [$id, $from, $to, $group, $need]) {
+    check("ambil quest $id", $q(14502, $from, $id)->byte() === 0);
+    for ($i = 0; $i < $need; $i++) {
+        fwrite($s, (new Packet(12501))->encode());
+        usleep(1050000);
+        call((new Packet(12502))->wInt(150)->wInt(100)->wInt(100)->wInt(100)->wShort(1)->wShort($group)->wByte(0)->wByte(0));
+    }
+    check("selesai quest $id", $q(14503, $to, $id)->byte() === 0);
+}
+check('pulang ke desa', call((new Packet(10506))->wShort(1)->wByte(0)->wByte(0)->wInt(64))->byte() === 0);
 
 $r = call((new Packet(10535))->wInt(0));
 check('sumber daya sprite: kosong', $r->byte() === 0);

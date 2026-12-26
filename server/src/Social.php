@@ -24,8 +24,10 @@ final class Social
         }
         $me = ['send' => $send, 'actor' => $actor, 'gx' => (int)$actor['gx'], 'gy' => (int)$actor['gy'], 'chatAt' => 0.0];
         foreach ($this->players as $other) {
-            $send($this->appear($other));
-            $other['send']($this->appear($me));
+            if ($other['actor']['map'] === $actor['map']) {
+                $send($this->appear($other));
+                $other['send']($this->appear($me));
+            }
         }
         $this->players[$conn] = $me;
     }
@@ -38,7 +40,9 @@ final class Social
         }
         unset($this->players[$conn]);
         foreach ($this->players as $other) {
-            $other['send']((new Packet(10502))->wInt((int)$me['actor']['id']));
+            if ($other['actor']['map'] === $me['actor']['map']) {
+                $other['send']((new Packet(10502))->wInt((int)$me['actor']['id']));
+            }
         }
     }
 
@@ -53,8 +57,10 @@ final class Social
     /** Balasan polling posisi (10505). */
     public function positions(int $conn): ?Packet
     {
-        $others = array_diff_key($this->players, [$conn => true]);
-        if (!isset($this->players[$conn]) || !$others) {
+        $me = $this->players[$conn] ?? null;
+        $others = array_filter(array_diff_key($this->players, [$conn => true]),
+            static fn($p) => $me && $p['actor']['map'] === $me['actor']['map']);
+        if (!$others) {
             return null;
         }
         $out = (new Packet(10505))->wShort(count($others));
@@ -92,6 +98,9 @@ final class Social
         if ($channel === self::CH_WORLD || $channel === self::CH_AREA) {
             $type = $channel === self::CH_WORLD ? 13510 : 13511;
             foreach ($this->players as $p) {
+                if ($channel === self::CH_AREA && $p['actor']['map'] !== $me['actor']['map']) {
+                    continue;
+                }
                 $p['send']($this->message($type, $id, $me['actor']['name'], $flag, $text));
             }
         } elseif ($channel === self::CH_PRIVATE) {

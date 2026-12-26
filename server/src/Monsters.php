@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** Monster dan NPC di Làng Diệu Kỳ. Sprite 500/504/508 ada di dalam APK. */
+/** Monster dan NPC tiap peta. Sprite 500/504/508 ada di dalam APK. */
 final class Monsters
 {
     // id => [nama, sprite, level, hp, atkMin, atkMax, exp, uang]
@@ -9,6 +9,9 @@ final class Monsters
         1 => ['Kucing Liar', 500, 1, 60, 5, 9, 20, 5],
         2 => ['Rubah Hutan', 508, 3, 130, 9, 15, 45, 12],
         3 => ['Roh Api', 504, 5, 240, 15, 24, 90, 25],
+        4 => ['Tiểu Ác Ma', 512, 4, 180, 11, 18, 70, 18],
+        5 => ['Lính Tà Linh', 516, 6, 280, 16, 26, 120, 32],
+        6 => ['Xác Thối', 520, 8, 400, 22, 34, 190, 48],
     ];
 
     // groupId => [id monster, posisi di arena]
@@ -16,35 +19,75 @@ final class Monsters
         1 => [1, [4]],
         2 => [2, [4]],
         3 => [3, [4]],
+        4 => [4, [4]],
+        5 => [5, [4]],
+        6 => [6, [4]],
     ];
 
-    // [groupId, gx, gy]
-    private const SPAWNS = [[1, 8, 24], [1, 19, 24], [2, 6, 28], [2, 21, 28], [3, 14, 29]];
+    // peta => [groupId, gx, gy]; ID NPC monster = urutan + 1
+    private const SPAWNS = [
+        World::VILLAGE => [[1, 8, 24], [1, 19, 24], [2, 6, 28], [2, 21, 28], [3, 14, 29]],
+        World::GATE => [[4, 7, 9], [4, 19, 9], [4, 9, 15], [4, 18, 17], [5, 5, 19], [5, 23, 12], [6, 6, 32], [6, 13, 32]],
+    ];
 
-    // Warga: [nama, sprite, gx, gy, tipe (0 quest, 2 toko), ucapan]. Sprite 701/901 = model cadangan klien.
-    // Sumur memakai sprite 0 (tak terlihat) di depan gambar sumur.
+    // Warga: id => [peta, nama, sprite, gx, gy, tipe (0 quest, 2 toko, 3 portal), ucapan]. ID unik di semua peta.
+    // Sprite 701/901 = model cadangan klien. Posisi Quân Ca dan Trân Ni mengikuti teks asli di APK.
     private const PEOPLE = [
-        ['Trưởng Thôn', 701, 11, 10, 0, 'Semoga Làng Diệu Kỳ selalu damai.'],
-        ['Vân Thường', 901, 18, 11, 0, 'Berburu butuh kesabaran.'],
-        ['Tiểu Duyệt', 901, 7, 11, 0, 'Jahitanku belum selesai.'],
-        ['Chàng Sầu', 701, 5, 19, 0, 'Haah...'],
-        ['Giếng Nước', 0, 14, 10, 0, 'Air sumur yang jernih.'],
-        ['Pedagang', 901, 20, 14, 2, 'Silakan lihat ramuan saya.'],
+        6 => [World::VILLAGE, 'Trưởng Thôn', 701, 11, 10, 0, 'Semoga Làng Diệu Kỳ selalu damai.'],
+        7 => [World::VILLAGE, 'Vân Thường', 901, 18, 11, 0, 'Berburu butuh kesabaran.'],
+        8 => [World::VILLAGE, 'Tiểu Duyệt', 901, 7, 11, 0, 'Jahitanku belum selesai.'],
+        9 => [World::VILLAGE, 'Chàng Sầu', 701, 5, 19, 0, 'Haah...'],
+        10 => [World::VILLAGE, 'Penjaga Sumur', 701, 17, 9, 0, 'Air sumur desa ini jernih sekali.'],
+        11 => [World::VILLAGE, 'Pedagang', 901, 20, 14, 2, 'Silakan lihat ramuan saya.'],
+        12 => [World::VILLAGE, 'Penjaga Gerbang', 701, 14, 31, 3, 'Di luar sana Cổng Làng. Berhati-hatilah.'],
+        20 => [World::GATE, 'Quân Ca', 701, 13, 23, 0, 'Bertahanlah, musuh masih banyak.'],
+        21 => [World::GATE, 'Trân Ni', 901, 16, 28, 0, 'Kapakku sudah siap!'],
+        22 => [World::GATE, 'Pedagang', 901, 18, 24, 2, 'Ramuan untuk para pejuang.'],
+        23 => [World::GATE, 'Penjaga Gerbang', 701, 14, 3, 3, 'Jalan pulang ke desa.'],
     ];
 
-    /** @return array{int,int} posisi NPC warga menurut ID di peta */
+    // ID portal => [peta tujuan, gx, gy, teks pilihan]
+    private const PORTALS = [
+        12 => [World::GATE, 14, 6, 'Pergi ke Cổng Làng'],
+        23 => [World::VILLAGE, 14, 29, 'Kembali ke Làng Diệu Kỳ'],
+    ];
+
+    /** @return array{int,int,int} [peta, gx, gy] NPC warga */
     public static function position(int $npc): array
     {
-        $p = self::PEOPLE[$npc - count(self::SPAWNS) - 1];
-        return [$p[2], $p[3]];
+        $p = self::PEOPLE[$npc];
+        return [$p[0], $p[3], $p[4]];
+    }
+
+    /** @return array{int,int}|null posisi salah satu monster jenis ini di peta */
+    public static function spawnOf(int $map, int $type): ?array
+    {
+        foreach (self::SPAWNS[$map] as [$group, $gx, $gy]) {
+            if (self::GROUPS[$group][0] === $type) {
+                return [$gx, $gy];
+            }
+        }
+        return null;
+    }
+
+    /** @return array{int,int,int,int,int}|null portal dari $from ke $to: [gx, gy, peta, x tiba, y tiba] */
+    public static function portal(int $from, int $to): ?array
+    {
+        foreach (self::PORTALS as $id => [$map, $x, $y]) {
+            if (self::PEOPLE[$id][0] === $from && $map === $to) {
+                return [self::PEOPLE[$id][3], self::PEOPLE[$id][4], $map, $x, $y];
+            }
+        }
+        return null;
     }
 
     /** Data NPC (di-gzip) untuk NPC.parseNPCData; tipe 1 = monster di peta. */
-    public static function npcData(array $signs = [], bool $newbie = false): string
+    public static function npcData(int $map, array $signs = [], bool $newbie = false): string
     {
         $utf = static fn(string $s) => pack('n', strlen($s)) . $s;
-        $b = pack('C', count(self::SPAWNS) + count(self::PEOPLE));
-        foreach (self::SPAWNS as $i => [$group, $gx, $gy]) {
+        $people = array_filter(self::PEOPLE, static fn($p) => $p[0] === $map);
+        $b = pack('C', count(self::SPAWNS[$map]) + count($people));
+        foreach (self::SPAWNS[$map] as $i => [$group, $gx, $gy]) {
             $t = self::TYPES[self::GROUPS[$group][0]];
             $b .= pack('C4', 0, $i + 1, 0, 1)          // sign, id, missionGroup, tipe
                 . pack('n2', $t[1], 0)                  // icon, businessIcon
@@ -52,8 +95,7 @@ final class Monsters
                 . pack('C6', 3, 0, $gx, $gy, 1, 1)      // tampil+aktif, arah, posisi, jangkauan
                 . pack('nC', $group, 30);               // battleID, jeda muncul
         }
-        foreach (self::PEOPLE as $i => [$name, $sprite, $gx, $gy, $type, $talk]) {
-            $id = count(self::SPAWNS) + $i + 1;
+        foreach ($people as $id => [, $name, $sprite, $gx, $gy, $type, $talk]) {
             $status = 3 | ($newbie && $id === Quests::CHIEF ? 128 : 0);   // 128 = NPC pemandu
             $b .= pack('C4', $signs[$id] ?? 0, $id, 0, $type)
                 . pack('n2', $sprite, 0)
@@ -61,6 +103,9 @@ final class Monsters
                 . pack('C6', $status, 0, $gx, $gy, 0, 0);
             if ($type === 2) {
                 $b .= $utf('Beli ramuan') . pack('n', Items::SHOP_ID);
+            } elseif ($type === 3) {
+                [$to, $x, $y, $label] = self::PORTALS[$id];
+                $b .= $utf($label) . pack('nC2', $to, $x, $y);
             }
         }
         return gzencode($b);
