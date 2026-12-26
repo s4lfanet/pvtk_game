@@ -10,6 +10,14 @@ function call(Packet $p): Packet
 {
     global $s;
     fwrite($s, $p->encode());
+    do {
+        $r = baca();
+    } while ($r->type === 12049); // kiriman CP, bukan balasan
+    return $r;
+}
+function baca(): Packet
+{
+    global $s;
     ['len' => $len, 'type' => $type] = unpack('nlen/ntype', stream_get_contents($s, 4));
     return new Packet($type, $len > 4 ? stream_get_contents($s, $len - 4) : '');
 }
@@ -112,6 +120,16 @@ $desa = static function (array $steps, string $label) use ($q, $s, $report): voi
             fwrite($s, (new Packet(12501))->encode());
             usleep(1100000);
             call($report(150, $group));
+            // keluar battle: jalan otomatis ke NPC penerima, lalu CP
+            fwrite($s, (new Packet(11004))->encode());
+            $w = baca();
+            check("$label quest $id selesai diburu: jalan otomatis", $w->type === 10527 && $w->int() === 1);
+            $w->byte(); $w->byte();
+            check("$label quest $id rute dalam peta yang sama", $w->int() === 0 && $w->byte() === 0 && $w->byte() === 0);
+            $cp = baca();
+            check("$label CP tidak nol", $cp->type === 12049 && $cp->int() > 0);
+            fwrite($s, (new Packet(11004))->encode());
+            check("$label jalan otomatis hanya sekali", baca()->type === 12049);
         }
         check("$label selesai quest $id", $q(14503, $to, $id)->byte() === 0);
     }
@@ -333,7 +351,7 @@ $tawar = static function (int $npc): int { $r = call((new Packet(14501))->wShort
 $db->exec("UPDATE actors SET level=10 WHERE id=$actor");
 check('kapten belum menawarkan quest di Lv 10', $tawar(28) === 0 && $q(14502, 28, 170)->byte() === 1);
 $db->exec("UPDATE actors SET level=30 WHERE id=$actor");
-check('kapten menawarkan awal tiap rangkaian', $tawar(28) === 5);
+check('kapten menawarkan awal tiap rangkaian dan buruan', $tawar(28) === 7);
 check('ambil quest bandit', $q(14502, 28, 170)->byte() === 0);
 $lompat(1);
 check('rute quest ke dungeon', $rute(170) === [1, 100]);

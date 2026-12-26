@@ -9,10 +9,10 @@ const MAX_ACTORS: i64 = 3;
 const DELETE_DELAY_MIN: i64 = 60; // jeda sebelum karakter benar-benar dihapus
 
 /// Keadaan satu koneksi game.
-pub struct Conn { pub link: Link, pub ip: String, account: Option<i64>, actor: Option<i64>, battle: Option<Instant> }
+pub struct Conn { pub link: Link, pub ip: String, account: Option<i64>, actor: Option<i64>, battle: Option<Instant>, turn_in: Option<i64> }
 impl Conn {
     pub fn new(link: Link, ip: String) -> Self {
-        Self { link, ip, account: None, actor: None, battle: None }
+        Self { link, ip, account: None, actor: None, battle: None, turn_in: None }
     }
 }
 
@@ -108,7 +108,7 @@ impl Game {
             12502 => return self.battle_end(p, c),
             _ => {}
         }
-        const IN_WORLD: [u16; 46] = [10503, 12501, 12001, 14501, 14502, 14503, 14504, 10506, 10518, 11003, 14001, 14002, 15502, 15511, 12022, 14004, 14005, 12003, 12004, 12005,
+        const IN_WORLD: [u16; 47] = [11004, 10503, 12501, 12001, 14501, 14502, 14503, 14504, 10506, 10518, 11003, 14001, 14002, 15502, 15511, 12022, 14004, 14005, 12003, 12004, 12005,
             12006, 10504, 10505, 13509, 11006, 11007, 11008, 11009, 11011, 11012, 11013, 11031, 11034, 13529, 13530, 13531, 13532, 15512, 13541, 13542, 13543, 12017,
             12018, 14003, 14006, 16005];
         if !IN_WORLD.contains(&p.kind) {
@@ -117,11 +117,18 @@ impl Game {
         }
         let Some(actor) = c.actor else { return Ok(None) };
         let a = Actor::load(&self.db, actor)?.ok_or_else(|| anyhow!("karakter {actor} hilang"))?;
-        match p.kind {
+        let reply = match p.kind {
             10503 => self.world_data(p, &a, c),
             12501 => {
                 c.battle = Some(Instant::now());
                 Ok(None)
+            }
+            // dikirim klien begitu keluar dari battle: saat yang tepat untuk CP dan jalan otomatis
+            11004 => {
+                if let Some(walk) = c.turn_in.take().map(|id| self.core().walk_to_turn_in(&a, id)).transpose()?.flatten() {
+                    c.link.send(&walk);
+                }
+                self.combat_packet(a.id).map(Some)
             }
             12001 => self.bag(p, &a, c),
             14501 => self.core().quest_offers(&a, p.short()?).map(Some),
@@ -214,7 +221,12 @@ impl Game {
                 self.social.chat(c.link.id, channel, trim(&text), target);
                 Ok(None)
             }
+        }?;
+        // perlengkapan atau poin atribut berubah: CP di layar ikut diperbarui
+        if matches!(p.kind, 11003 | 12001 | 14503) {
+            c.link.send(&self.combat_packet(actor)?);
         }
+        Ok(reply)
     }
 
     // --- dunia ---
@@ -261,8 +273,9 @@ impl Game {
             out.i(0); // honor, city, kill, pk menang/kalah
         }
         out.b(0).i(-1).t("").t(""); // master, pasangan, helpCountry, lovePlayer
-        for _ in 0..10 {
-            out.i(0); // poin dan ignore_*
+        out.i(0).i(0).i(0).i(self.combat_power(a)?); // integral, poin arena x2, CP
+        for _ in 0..6 {
+            out.i(0); // ignore_*
         }
         out.b(0).b(0).b(0) // vip
             .b(0).s(0) // auto skill
@@ -272,6 +285,23 @@ impl Game {
         pets::write_optional(out, &self.data, self.core().pet(a.id, pets::ACTIVE)?.as_ref());
         out.b(0).b(0); // mercenary, notifikasi surat (dikirim terpisah)
         Ok(())
+    }
+
+    /// CP (rumus buatan sendiri): HP, MP, atribut termasuk perlengkapan, dan level.
+    fn combat_power(&self, a: &Actor) -> Result<i64> {
+        let gear = self.core().bonus(a.id)?;
+        let attributes: i64 = stats::attributes(a).iter().sum::<i64>() + [1, 3, 5, 7, 9].iter().map(|k| gear.get(*k)).sum::<i64>();
+        Ok((stats::hp_max(a, &gear) + stats::mp_max(a, &gear)) / 10 + attributes * 2 + a.level * 10)
+    }
+    /// 12049: CP lalu enam nilai "abaikan pertahanan" (tidak dipakai).
+    fn combat_packet(&self, actor: i64) -> Result<Out> {
+        let a = Actor::load(&self.db, actor)?.ok_or_else(|| anyhow!("karakter {actor} hilang"))?;
+        let mut out = Out::new(12049);
+        out.i(self.combat_power(&a)?);
+        for _ in 0..6 {
+            out.i(0);
+        }
+        Ok(out)
     }
 
     /// Blok 1024 NPC, 2048 grup monster, 4096 monster.
@@ -388,7 +418,9 @@ impl Game {
         let core = self.core();
         let change = self.db.unchecked_transaction()?;
         db::run(&self.db, "UPDATE actors SET level=?, exp=?, money=money+? WHERE id=?", [level, exp, money, actor])?;
+        let waiting = core.ready_hunts(&a)?;
         core.killed(actor, g.monster, g.count)?;
+        c.turn_in = core.ready_hunts(&a)?.into_iter().find(|id| !waiting.contains(id)); // baru saja terpenuhi
 
         let mut out = Out::new(12502);
         out.b(2).i(money).i(gain).b(up);

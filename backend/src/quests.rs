@@ -188,9 +188,29 @@ impl Core<'_> {
         Ok(out)
     }
 
+    /// Quest buruan yang sudah terpenuhi tetapi belum diserahkan.
+    pub fn ready_hunts(self, a: &Actor) -> Result<Vec<i64>> {
+        Ok(self.quest_state(a)?.iter().filter(|(id, s)| !s.done && self.data.quest.get(*id)
+            .is_some_and(|q| !q.hunts.is_empty() && q.hunts.iter().zip(s.kills).all(|(h, k)| k >= h.count))).map(|(id, _)| *id).collect())
+    }
+    /// 10527: jalankan karakter ke NPC penerima tanpa diminta klien. @return None bila tidak ada jalannya
+    pub fn walk_to_turn_in(self, a: &Actor, id: i64) -> Result<Option<Out>> {
+        Ok(self.path_body(a, 2, id, 0)?.map(|body| {
+            let mut out = Out::new(10527);
+            out.i(a.map).b(a.gx).b(a.gy).i(0).b(0).raw(&body); // posisi sekarang, tanpa blok data
+            out
+        }))
+    }
     /// Balasan auto-track (10518): langkah lewat portal (bila beda peta) lalu titik akhir.
     /// mode 1 = ke NPC tertentu, 2 = ke tujuan quest.
-    pub fn route(self, a: &Actor, mode: i64, arg: i64, mut npc: i64) -> Result<Out> {
+    pub fn route(self, a: &Actor, mode: i64, arg: i64, npc: i64) -> Result<Out> {
+        let Some(body) = self.path_body(a, mode, arg, npc)? else { return Ok(Out::fail(10518, "Destination not found")) };
+        let mut out = Out::new(10518);
+        out.b(0).raw(&body);
+        Ok(out)
+    }
+    /// Isi Player.fromBytesByAutoMove.
+    fn path_body(self, a: &Actor, mode: i64, arg: i64, mut npc: i64) -> Result<Option<Vec<u8>>> {
         let mut goal = None;
         if mode == 2 && let Some(q) = self.data.quest.get(&arg) {
             let state = self.quest_state(a)?.get(&arg).copied();
@@ -202,15 +222,15 @@ impl Core<'_> {
         }
         let goal = goal.or_else(|| self.data.npc.get(&npc).filter(|n| n.kind == 0).map(|n| (n.map, n.x, n.y)));
         let Some((hops, (_, x, y))) = goal.and_then(|g| Some((monsters::path(self.data, a.map, g.0, a.east())?, g))) else {
-            return Ok(Out::fail(10518, "Destination not found"));
+            return Ok(None);
         };
-        let mut out = Out::new(10518);
-        out.b(0).b(hops.len() as i64);
+        let mut out = Out::default();
+        out.b(hops.len() as i64);
         for h in hops {
             out.b(h.gx).b(h.gy).s(h.map).b(h.x).b(h.y);
         }
         out.b(x).b(y);
-        Ok(out)
+        Ok(Some(out.buf))
     }
     /// Tempat berburu: peta sekarang diutamakan, lalu yang bisa didatangi.
     fn hunting_ground(self, monster: i64, a: &Actor) -> Option<(i64, i64, i64)> {
