@@ -3,7 +3,7 @@ name: Bangun server
 on:
   push:
     branches: [main]
-    paths: ['backend/**', 'server/admin/web/**', '.github/workflows/server.yml']
+    paths: ['backend/**', 'server/tests/**', 'server/admin/web/**', '.github/workflows/server.yml']
   workflow_dispatch:
 
 permissions:

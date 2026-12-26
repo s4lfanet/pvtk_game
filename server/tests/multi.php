@@ -41,6 +41,7 @@ check('A melihat B muncul', $x->int() === $idB);
 $x = recv($b, 10501); $x->byte();
 check('B melihat A', $x->int() === $idA);
 send($a, (new Packet(10504))->wByte(3)->wByte(4));
+usleep(100000);                            // dua koneksi dilayani bersamaan, jadi tunggu gerakan A tercatat
 send($b, new Packet(10505));
 $m = recv($b, 10505);
 check('B menerima posisi A', $m->short() === 1 && $m->int() === $idA && $m->byte() === 3 && $m->byte() === 4);
