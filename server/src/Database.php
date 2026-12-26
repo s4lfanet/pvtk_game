@@ -24,6 +24,15 @@ final class Database
             PRIMARY KEY(actor_id, quest_id))');
         $this->pdo->exec('CREATE TABLE IF NOT EXISTS skills(
             actor_id INTEGER, skill_id INTEGER, level INTEGER, PRIMARY KEY(actor_id, skill_id))');
+        $this->pdo->exec('CREATE TABLE IF NOT EXISTS pets(
+            id INTEGER PRIMARY KEY, actor_id INTEGER, slot INTEGER, species INTEGER, name TEXT,
+            level INTEGER DEFAULT 1, exp INTEGER DEFAULT 0)');
+        $cols = array_column($this->pdo->query('PRAGMA table_info(quests)')->fetchAll(), 'name');
+        foreach (['kills2', 'kills3'] as $c) {               // quest dengan lebih dari satu jenis monster
+            if (!in_array($c, $cols, true)) {
+                $this->pdo->exec("ALTER TABLE quests ADD COLUMN $c INTEGER DEFAULT 0");
+            }
+        }
         $cols = array_column($this->pdo->query('PRAGMA table_info(actors)')->fetchAll(), 'name');
         foreach (['gx' => 13, 'gy' => 11, 'delete_at' => 0, 'exp' => 0, 'money' => 0, 'map' => 1,
             'add_str' => 0, 'add_con' => 0, 'add_agi' => 0, 'add_int' => 0, 'add_wis' => 0] as $c => $default) {
@@ -36,7 +45,7 @@ final class Database
     /** ID karakter bisa dipakai ulang, jadi data milik karakter yang sudah hilang harus ikut dihapus. */
     public function dropOrphans(): void
     {
-        foreach (['items', 'quests', 'skills'] as $table) {
+        foreach (['items', 'quests', 'skills', 'pets'] as $table) {
             $this->pdo->exec("DELETE FROM $table WHERE actor_id NOT IN (SELECT id FROM actors)");
         }
     }

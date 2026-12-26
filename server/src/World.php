@@ -7,10 +7,14 @@ final class World
     public const VILLAGE = 1;
     public const GATE = 2;
     public const HALL = 3;                  // lanjutan faksi Timur (Swordsman, Taoist)
+    public const SQUARE = 4;                // lanjutan HALL
+    public const FOREST = 5;                // lanjutan GATE
     public const WIDTH = 28;                // tile @24px, sama untuk semua peta
     public const HEIGHT = 35;
     public const START = [13, 11];          // posisi awal di desa
-    public const NAMES = [self::VILLAGE => '世界村 Shijie Cun', self::GATE => '村口 Cunkou', self::HALL => '迎客殿 Yingke Dian'];
+    public const NAMES = [self::VILLAGE => '世界村 Shijie Cun', self::GATE => '村口 Cunkou', self::HALL => '迎客殿 Yingke Dian',
+        self::SQUARE => '神剑广场 Shenjian Guangchang', self::FOREST => '枫树林 Fengshu Lin'];
+    private const RIVER_ROW = 19;           // sungai di bawah jembatan batu Shenjian Guangchang
     private const FENCE_ROW = 21;           // sungai pemisah desa dan lapangan (dua baris)
 
     // Indeks => ID gambar di /map/1.pd (ada di dalam APK)
@@ -36,6 +40,15 @@ final class World
             [393, 7, 15, 2], [393, 21, 15, 2], [429, 5, 13, 2], [429, 23, 13, 2],
             [363, 9, 20, 2], [365, 18, 20, 2], [429, 4, 20, 2], [429, 23, 21, 2], [363, 10, 26, 2], [429, 18, 26, 2],
         ],
+        self::SQUARE => [
+            [890, 14, 4, 0], [73, 9, 8, 1], [73, 18, 8, 1], [512, 11, 17, 1], [512, 16, 17, 1], [512, 11, 22, 1], [512, 16, 22, 1],
+            [429, 4, 9, 2], [429, 23, 9, 2], [393, 5, 16, 2], [393, 22, 16, 2], [73, 7, 25, 1], [73, 20, 25, 1],
+            [73, 7, 31, 1], [73, 20, 31, 1], [363, 4, 28, 2], [365, 23, 28, 2],
+        ],
+        self::FOREST => [
+            [87, 6, 8, 2], [268, 21, 7, 3], [1105, 21, 12, 3], [3, 8, 13, 2], [4, 19, 17, 2], [429, 5, 18, 2], [23, 10, 20, 2],
+            [3, 23, 22, 2], [4, 5, 25, 2], [429, 20, 26, 2], [267, 17, 31, 2], [72, 16, 29, 1], [4, 7, 30, 2],
+        ],
     ];
     private const FLOWERS = [
         self::VILLAGE => [[332, 10, 9], [334, 20, 9], [329, 6, 14], [334, 5, 17], [328, 23, 4], [332, 7, 28],
@@ -43,12 +56,16 @@ final class World
         self::GATE => [[85, 6, 12], [85, 22, 19], [334, 10, 7], [85, 15, 18]],
         self::HALL => [[332, 9, 17], [332, 18, 17], [334, 6, 26], [334, 21, 26], [329, 10, 30], [329, 17, 28], [549, 11, 19], [551, 16, 22],
             [420, 8, 24], [422, 19, 24]],
+        self::SQUARE => [[332, 6, 12], [334, 21, 12], [329, 4, 24], [328, 23, 24], [549, 8, 14], [551, 19, 14]],
+        self::FOREST => [[85, 10, 10], [334, 17, 9], [85, 7, 22], [85, 18, 21], [329, 22, 30], [420, 9, 26]],
     ];
     // [ID, x tengah, baris bawah]; gambar separuh: kiri + cermin
     private const HUTS = [
         self::VILLAGE => [[705, 5, 7], [804, 22, 7], [705, 5, 17], [804, 21, 19]],
         self::GATE => [[804, 8, 22], [804, 22, 22], [804, 22, 33]],
         self::HALL => [[705, 6, 5], [705, 22, 5]],
+        self::SQUARE => [[705, 6, 6], [705, 22, 6]],
+        self::FOREST => [[804, 21, 30]],
     ];
 
     private static function isWater(int $map, int $x, int $y): bool
@@ -56,6 +73,9 @@ final class World
         if ($map === self::VILLAGE) {
             return $x >= 26 - ($y % 7 < 3 ? 1 : 0) && $y >= 9
                 || (($y === self::FENCE_ROW || $y === self::FENCE_ROW - 1) && ($x < 12 || $x > 15) && $x >= 2);
+        }
+        if ($map === self::SQUARE) {
+            return ($y === self::RIVER_ROW || $y === self::RIVER_ROW + 1) && ($x < 12 || $x > 15);
         }
         return $map === self::HALL && $y >= 15 && ($x <= 2 || $x >= 25);
     }
@@ -87,7 +107,7 @@ final class World
         foreach (self::FLOWERS[$map] as [$img, $x, $row]) {
             $objects[] = [$img, $x * 24, $row * 24 + 12, 0];
         }
-        if ($map === self::GATE) {
+        if ($map === self::GATE || $map === self::FOREST) {
             self::forest($objects);
         } else {
             self::cliffs($map, $objects);
@@ -151,7 +171,7 @@ final class World
                 $objects[] = [411, $x, $river - 18, 0];
                 $objects[] = [411, $x, $river + 30, 0];
             }
-        } else {
+        } elseif ($map === self::HALL) {
             foreach ([17, 23, 29] as $i => $y) {
                 $objects[] = [$i % 2 ? 391 : 425, 3 * 24 - 8, $y * 24 + 20, 0];
                 $objects[] = [$i % 2 ? 425 : 391, 25 * 24 + 8, $y * 24 + 20, 2];
@@ -167,6 +187,12 @@ final class World
         return $job === 1 || $job === 2;
     }
 
+    /** Peta di luar desa milik satu faksi saja. */
+    public static function allowed(int $map, bool $east): bool
+    {
+        return !in_array($map, $east ? [self::GATE, self::FOREST] : [self::HALL, self::SQUARE], true);
+    }
+
     public static function canWalk(int $map, int $x, int $y): bool
     {
         return isset(self::NAMES[$map]) && $x >= 0 && $y >= 0 && $x < self::WIDTH && $y < self::HEIGHT
@@ -179,6 +205,12 @@ final class World
         if ($map === self::HALL) {
             return $y >= 7 && $y <= 13 && $x >= 9 && $x <= 18 || ($y < 7 && $y >= 3 && $x >= 12 && $x <= 15);
         }
+        if ($map === self::SQUARE) {     // halaman depan, jembatan, lapangan besar
+            return $x >= 12 && $x <= 15 || ($y >= 9 && $y <= 13 && $x >= 8 && $x <= 19) || ($y >= 23 && $y <= 32 && $x >= 6 && $x <= 21);
+        }
+        if ($map === self::FOREST) {
+            return false;
+        }
         if ($map === self::GATE) {
             return ($x >= 12 && $x <= 15) || ($y >= 23 && $y <= 30 && $x >= 10 && $x <= 19);
         }
@@ -190,6 +222,8 @@ final class World
         self::VILLAGE => [[[4, 11], [23, 11]], [[13, 8], [13, 17]], [[13, 24], [13, 32]], [[9, 9], [18, 9]], [[9, 13], [18, 13]], [[4, 31], [13, 29]], [[6, 25], [21, 25]], [[5, 19], [12, 19]]],
         self::GATE => [],
         self::HALL => [[[13, 14], [13, 32]], [[4, 24], [23, 24]], [[6, 17], [13, 21]], [[21, 17], [13, 21]], [[8, 29], [19, 29]]],
+        self::SQUARE => [[[5, 14], [22, 14]]],
+        self::FOREST => [[[13, 3], [13, 14]], [[13, 14], [8, 17]], [[13, 14], [18, 14]], [[13, 14], [13, 30]], [[6, 28], [20, 23]]],
     ];
 
     /** @return list<array{int,int,int,int}> [img, x kiri, y atas, transform] */
@@ -253,7 +287,7 @@ final class World
     public static function enter(Packet $out, array $a, Items $items, Quests $quests, Skills $skills): void
     {
         $out->wInt((int)$a['map'])->wByte((int)$a['gx'])->wByte((int)$a['gy'])->wInt(2 | 4 | 8 | 16 | 32 | 256);
-        self::player($out, $a, $skills->points((int)$a['id'], (int)$a['level']));
+        self::player($out, $a, $skills->points((int)$a['id'], (int)$a['level']), $items->pets);
 
         $quests->writeState($out, (int)$a['id']);        // blok 4 dan 8
         $items->writeBag($out, (int)$a['id']);
@@ -270,7 +304,7 @@ final class World
     }
 
     /** Blok detail pemain; HP/MP selalu penuh. */
-    public static function player(Packet $out, array $a, int $skillPoints): void
+    public static function player(Packet $out, array $a, int $skillPoints, Pets $pets): void
     {
         // --- Player.fromBytes ---
         $out->wInt((int)$a['id'])->wStr($a['name'])->wStr('')->wStr('')
@@ -299,6 +333,6 @@ final class World
             ->wByte(0)->wShort(0)->wByte(0)->wShort(0)->wByte(0)->wShort(0) // power, gelar
             ->wByte(0)->wInt(0);                                         // negara, enchant
         // --- pet, mercenary, notifikasi surat ---
-        $out->wByte(-1)->wByte(0)->wByte(0);
+        $pets->writeDetail($out, $pets->at((int)$a['id'], Pets::ACTIVE))->wByte(0)->wByte(0);
     }
 }

@@ -8,10 +8,10 @@ final class Social
     private const CH_AREA = 2;
     private const CH_PRIVATE = 5;
 
-    /** @var array<int,array{send:Closure,actor:array,gx:int,gy:int,chatAt:float}> connId => pemain di dunia */
+    /** @var array<int,array{send:Closure,actor:array,gx:int,gy:int,chatAt:float,pet:?array}> connId => pemain di dunia */
     private array $players = [];
 
-    public function join(int $conn, Closure $send, array $actor): void
+    public function join(int $conn, Closure $send, array $actor, ?array $pet = null): void
     {
         if (isset($this->players[$conn])) {
             return;
@@ -22,7 +22,7 @@ final class Social
                 $this->leave($id);
             }
         }
-        $me = ['send' => $send, 'actor' => $actor, 'gx' => (int)$actor['gx'], 'gy' => (int)$actor['gy'], 'chatAt' => 0.0];
+        $me = ['send' => $send, 'actor' => $actor, 'gx' => (int)$actor['gx'], 'gy' => (int)$actor['gy'], 'chatAt' => 0.0, 'pet' => $pet];
         foreach ($this->players as $other) {
             if ($other['actor']['map'] === $actor['map']) {
                 $send($this->appear($other));
@@ -42,6 +42,21 @@ final class Social
         foreach ($this->players as $other) {
             if ($other['actor']['map'] === $me['actor']['map']) {
                 $other['send']((new Packet(10502))->wInt((int)$me['actor']['id']));
+            }
+        }
+    }
+
+    /** Pet dipasang atau diistirahatkan: gambar ulang pemain ini di layar pemain lain. */
+    public function petChanged(int $conn, ?array $pet): void
+    {
+        if (!isset($this->players[$conn])) {
+            return;
+        }
+        $this->players[$conn]['pet'] = $pet;
+        $me = $this->players[$conn];
+        foreach ($this->players as $id => $other) {
+            if ($id !== $conn && $other['actor']['map'] === $me['actor']['map']) {
+                $other['send']($this->appear($me));
             }
         }
     }
@@ -74,14 +89,19 @@ final class Social
     private function appear(array $p): Packet
     {
         $a = $p['actor'];
-        return (new Packet(10501))
+        $out = (new Packet(10501))
             ->wByte(0)->wInt((int)$a['id'])->wStr($a['name'])->wStr('')->wStr('')
             ->wByte((int)$a['level'])->wByte(0)
             ->wInt((int)$a['icon1'])->wInt((int)$a['icon2'])->wInt((int)$a['icon3'])
             ->wInt(0)->wInt(0)->wByte(0)          // setting, status, mode
             ->wInt(-1)                            // tanpa negara
-            ->wByte($p['gx'])->wByte($p['gy'])->wByte(0)
-            ->wByte(-1)->wByte(0)->wStr('')->wInt(0)->wShort(0);
+            ->wByte($p['gx'])->wByte($p['gy'])->wByte(0);
+        if ($p['pet']) {
+            $out->wByte(1)->wStr($p['pet'][0])->wInt($p['pet'][1]);
+        } else {
+            $out->wByte(-1);
+        }
+        return $out->wByte(0)->wStr('')->wInt(0)->wShort(0);
     }
 
     public function chat(int $conn, int $channel, string $text, int $target): void

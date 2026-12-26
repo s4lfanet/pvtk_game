@@ -8,6 +8,7 @@ declare(strict_types=1);
 final class Sprites
 {
     public const BASE = 4000;                // ID sprite = BASE + ID NPC
+    public const ENEMY = 4100;               // musuh manusia: ENEMY + ID monster
 
     // ID NPC => [perempuan?, rambut, baju, topi (0 = tanpa)]; celana selalu baju + 1000
     private const LOOKS = [
@@ -32,6 +33,20 @@ final class Sprites
         32 => [false, 113, 6089, 0],         // Nghiêm Phong
         33 => [false, 17, 6025, 0],          // Hàn Tùng
         34 => [true, 101, 6077, 0],
+        24 => [false, 1, 6233, 10029],
+        35 => [false, 17, 6169, 0], 36 => [false, 17, 6169, 0], 53 => [false, 17, 6169, 0],   // murid Shushan
+        40 => [false, 73, 6105, 0],          // Lôi Ân Trưởng Lão
+        41 => [true, 77, 6093, 0],           // Thủy Nhã
+        42 => [true, 101, 6077, 0], 52 => [true, 101, 6077, 0],
+        43 => [false, 1, 6233, 10029],
+        50 => [false, 57, 6025, 0],          // Nghiêm Nhân Anh
+        51 => [false, 89, 6153, 0],          // Lí Văn Diễn
+        // musuh manusia (100 + ID monster)
+        107 => [false, 113, 6113, 0], 108 => [false, 49, 6121, 10001], 109 => [false, 57, 6121, 0],
+        133 => [false, 33, 6177, 10101], 134 => [false, 113, 6113, 10089],
+        140 => [false, 49, 6121, 10001], 141 => [false, 57, 6121, 0], 142 => [false, 113, 6113, 0], 143 => [false, 33, 6177, 0],
+        144 => [false, 9, 6249, 0], 145 => [false, 9, 6121, 0], 146 => [true, 29, 6085, 0], 147 => [false, 73, 6249, 10001],
+        148 => [false, 1, 6033, 10089], 149 => [true, 45, 6237, 0],
     ];
 
     // potongan: [jenis, nomor potongan, x, y]; urutan = urutan gambar

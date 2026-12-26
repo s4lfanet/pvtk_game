@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 /**
  * Rantai quest desa (semua faksi), Cổng Làng (Barat) dan Điện Đón Khách (Timur). Nama tokoh dan urutan diambil dari kamus teks di APK;
- * urutan persisnya perkiraan dan kalimat ditulis ulang. Hadiah 8, 9, 14-19 mendekati angka di teks APK; sisanya perkiraan.
+ * urutan persisnya perkiraan dan kalimat ditulis ulang. Hadiah 8-10, 14-19 dan jumlah buruan serta hadiah 21-33 dari teks APK
+ * (hadiah perlengkapan belum ada); perjalanan antar peta (20) perkiraan.
  */
 final class Quests
 {
@@ -11,14 +12,21 @@ final class Quests
     public const CHIEF = 6, HUNTER = 7, SEAMSTRESS = 8, YOUTH = 9, WELL = 10;
     public const CAPTAIN = 20, JENNY = 21, DONGHAI = 13;
     public const ZIYAN = 30, ELDER = 31, NGHIEM = 32, HANTUNG = 33;
+    public const LEIEN = 40, SHUIYA = 41, RENYING = 50, WENYAN = 51;
     private const PEOPLE = [self::CHIEF, self::HUNTER, self::SEAMSTRESS, self::YOUTH, self::WELL, self::DONGHAI,
-        self::CAPTAIN, self::JENNY, self::ZIYAN, self::ELDER, self::NGHIEM, self::HANTUNG];
+        self::CAPTAIN, self::JENNY, self::ZIYAN, self::ELDER, self::NGHIEM, self::HANTUNG,
+        self::LEIEN, self::SHUIYA, self::RENYING, self::WENYAN];
+    private const WEST = [7, 8, 9, 10, 11, 20, 21, 22, 23, 24, 25];
+    private const EAST = [14, 15, 16, 17, 18, 19, 26, 27, 28, 29, 30, 31, 32, 33];
 
-    // quest => quest yang harus selesai lebih dulu (0 = tanpa syarat). 1-6 dan 13 desa (semua), 7-11 Barat, 14-19 Timur.
+    // quest => quest yang harus selesai lebih dulu (0 = tanpa syarat). Faksi: lihat WEST dan EAST, sisanya desa (semua).
     private const PREV = [1 => 0, 2 => 1, 3 => 2, 4 => 3, 5 => 4, 6 => 5, 13 => 6, 7 => 13, 8 => 7, 9 => 8, 10 => 9, 11 => 10,
-        14 => 13, 15 => 14, 16 => 15, 17 => 16, 18 => 17, 19 => 18];
+        14 => 13, 15 => 14, 16 => 15, 17 => 16, 18 => 17, 19 => 18,
+        20 => 11, 21 => 20, 22 => 21, 23 => 22, 24 => 23, 25 => 24,
+        26 => 19, 27 => 26, 28 => 27, 29 => 28, 30 => 29, 31 => 30, 32 => 31, 33 => 32];
 
-    // id => [judul, NPC pemberi, NPC tujuan, ringkasan, tawaran, ucapan selesai, exp, silver, [monster, nama, jumlah]|null]
+    // id => [judul, NPC pemberi, NPC tujuan, ringkasan, tawaran, ucapan selesai, exp, silver, buruan, ID barang hadiah?]
+    // buruan: null, [monster, nama, jumlah], atau daftar (maksimum 3)
     private const LIST = [
         // desa: urutan mengikuti video TWOL Cina (初入世界), dipakai kedua faksi
         1 => ['Tersadar', self::CHIEF, self::HUNTER, 'Temui Yunshang.',
@@ -53,7 +61,7 @@ final class Quests
             'Gerakanmu hebat. Kita teruskan!', 400, 400, [4, 'Xiao Emo', 5]],
         10 => ['Prajurit Xieling', self::JENNY, self::JENNY, 'Kalahkan 4 Xieling Bing.',
             'Pengikut Xieling sudah menembus barisan kita. Kalahkan 4 Xieling Bing. Tenang, aku ikut bertarung bersamamu!',
-            'Barisan mereka mulai goyah.', 1000, 600, [5, 'Xieling Bing', 4]],
+            'Barisan mereka mulai goyah.', 300, 400, [5, 'Xieling Bing', 4]],
         11 => ['Mayat Berjalan', self::JENNY, self::CAPTAIN, 'Kalahkan 3 Fushi, lapor ke Jun Ge.',
             'Masih ada Fushi di ujung selatan. Habisi 3 ekor, lalu kabari Jun Ge.',
             'Cunkou sudah aman. Terima kasih, pahlawan!', 2100, 700, [6, 'Fushi', 3]],
@@ -76,6 +84,53 @@ final class Quests
         19 => ['Haiqi', self::HANTUNG, self::ZIYAN, 'Kalahkan Haiqi, lapor ke Ziyan.',
             'Penyerang ini dipimpin Haiqi di ujung selatan. Kalahkan dia, lalu kabari Ziyan.',
             'Luar biasa. Balai ini aman kembali.', 1250, 1250, [10, 'Haiqi', 1]],
+        // Barat, Fengshu Lin
+        20 => ['Hutan yang Tercemar', self::CAPTAIN, self::SHUIYA, 'Cari Shuiya di Fengshu Lin.',
+            'Penjaga hutan Shuiya meminta bantuan. Lewati Penjaga Hutan di selatan Cunkou untuk ke Fengshu Lin.',
+            'Kamu datang! Hutan ini makin aneh.', 100, 100, null],
+        21 => ['Satwa Busuk', self::SHUIYA, self::SHUIYA, 'Kalahkan 3 Macan Busuk dan 3 Serigala Busuk.',
+            'Dukun kebusukan mengubah semua satwa di sini. Kurangi jumlah macan dan serigala yang sudah tercemar.',
+            'Aku menemukan telur elang yang masih sehat. Rawatlah dia!', 1000, 200,
+            [[30, 'Macan Busuk', 3], [31, 'Serigala Busuk', 3]], Items::FALCON_EGG],
+        22 => ['Xieling Tufu', self::SHUIYA, self::LEIEN, 'Kalahkan Xieling Tufu, lapor ke Leien Zhanglao.',
+            'Xieling Tufu berkeliaran di selatan hutan. Hati-hati! Kalahkan dia, lalu kabari Leien Zhanglao di dekat situ.',
+            'Si jagal akhirnya tumbang.', 1000, 1000, [32, 'Xieling Tufu', 1]],
+        23 => ['Sasaran di Udara', self::LEIEN, self::SHUIYA, 'Bantu Shuiya: kalahkan 15 Xiao Emo.',
+            'Kawanan Xiao Emo mengira mereka aman di udara. Shuiya memanah yang terbang, kamu habisi sisanya.',
+            'Bagiku mereka cuma sasaran latihan.', 4000, 2000, [4, 'Xiao Emo', 15]],
+        24 => ['Panggilan Zhenni', self::SHUIYA, self::JENNY, 'Temui Zhenni di Cunkou.',
+            'Cunkou tidak boleh jatuh ke tangan pengikut Xieling. Zhenni sedang mengumpulkan pasukan, temuilah dia!',
+            'Aku memang menunggumu.', 100, 100, null],
+        25 => ['Taktik Zhenni', self::JENNY, self::JENNY, 'Kalahkan 8 Xieling Shizhe, 8 Xieling Cike, 2 Xie\'e Xieling.',
+            'Ingat pertama kali kita bertarung bersama? Itulah taktik Zhenni! Sapu bersih mereka dari Fengshu Lin!',
+            'Dengan teman seperjuangan, apa yang perlu ditakuti?', 2300, 2300,
+            [[33, 'Xieling Shizhe', 8], [34, 'Xieling Cike', 8], [35, 'Xie\'e Xieling', 2]]],
+        // Timur, Shenjian Guangchang
+        26 => ['Shenjian Guangchang', self::ZIYAN, self::RENYING, 'Cari Yan Renying di Shenjian Guangchang.',
+            'Balai sudah bersih, tetapi suara pedang masih terdengar dari lapangan. Ikut aku ke Shenjian Guangchang lewat jalan selatan!',
+            'Bala bantuan! Kalian tepat waktu.', 200, 200, null],
+        27 => ['Bantu Yan Renying', self::RENYING, self::RENYING, 'Kalahkan 10 Mo Qiangbing.',
+            'Pasukan tombak Mojiao mengurung kami. Kalahkan 10 Mo Qiangbing.',
+            'Napasku lega sekarang.', 500, 500, [40, 'Mo Qiangbing', 10]],
+        28 => ['Bantu Li Wenyan', self::RENYING, self::WENYAN, 'Kalahkan 10 Mo Daobing, temui Li Wenyan.',
+            'Li Wenyan diserang Mo Daobing. Tolong bantu dia!',
+            'Aku sangat berterima kasih. Terimalah telur elang ini.', 500, 500, [41, 'Mo Daobing', 10], Items::FALCON_EGG],
+        29 => ['Sisi Timur Jembatan', self::WENYAN, self::WENYAN, 'Kalahkan 10 Mo Gongshou dan 10 Mo Daoshi.',
+            'Bersihkan sisi timur jembatan batu dari pemanah dan penyihir Mojiao.',
+            'Jembatan mulai terbuka.', 1000, 1000, [[42, 'Mo Gongshou', 10], [43, 'Mo Daoshi', 10]]],
+        30 => ['Penghadang Jembatan', self::WENYAN, self::WENYAN, 'Kalahkan Mo Tufu di jembatan batu.',
+            'Seorang jagal Mojiao menghadang jembatan batu. Singkirkan dia!',
+            'Jalan ke lapangan sudah terbuka.', 800, 800, [44, 'Mo Tufu', 1]],
+        31 => ['Pertempuran Lapangan', self::WENYAN, self::RENYING, 'Kalahkan 10 Hongyi Daoke, 10 Baiyi Daoke, dan Zhi Tianxiao.',
+            'Pendekar golok merah dan putih menguasai lapangan di seberang jembatan, dipimpin Zhi Tianxiao. Rebut kembali!',
+            'Lapangan ini milik Shushan lagi.', 2000, 2000,
+            [[45, 'Hongyi Daoke', 10], [46, 'Baiyi Daoke', 10], [47, 'Zhi Tianxiao', 1]]],
+        32 => ['Formasi Petir Langit', self::RENYING, self::RENYING, 'Kalahkan 15 Yao Daoshou.',
+            'Kami menyiapkan formasi petir. Tahan para Yao Daoshou di selatan lapangan sampai formasi siap.',
+            'Formasinya sudah menyala!', 2000, 2000, [48, 'Yao Daoshou', 15]],
+        33 => ['Tiga Jenderal Mojiao', self::RENYING, self::RENYING, 'Kalahkan 3 Mo Jiang.',
+            'Tiga jenderal Mojiao maju bersama. Hadapi mereka satu per satu!',
+            'Kemenangan ini akan dikenang Shushan.', 1500, 1500, [49, 'Mo Jiang', 3]],
     ];
 
     // tanda di atas kepala NPC
@@ -83,14 +138,30 @@ final class Quests
     // setting misi klien: panah penunjuk jalan, dan petunjuk menu (quest pertama)
     private const SHOW_GUIDE = 256, GUIDE_MISSION = 8192;
 
-    public function __construct(private Database $db)
+    public function __construct(private Database $db, private Items $items)
     {
     }
 
-    /** 7-11 khusus Barat, 14-19 khusus Timur, sisanya (desa) untuk semua. */
     private static function allowed(int $id, bool $east): bool
     {
-        return $id >= 14 ? $east : ($id < 7 || $id > 11 || !$east);
+        return !in_array($id, $east ? self::WEST : self::EAST, true);
+    }
+
+    /** @return list<array{int,string,int}> buruan quest */
+    private static function hunts(int $id): array
+    {
+        $hunt = self::LIST[$id][8] ?? [];
+        return $hunt && !is_array($hunt[0]) ? [$hunt] : $hunt;
+    }
+
+    private static function hunted(int $id, array $kills): bool
+    {
+        foreach (self::hunts($id) as $i => [, , $need]) {
+            if ($kills[$i] < $need) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private function isEast(int $actor): bool
@@ -98,16 +169,16 @@ final class Quests
         return World::isEastern((int)$this->db->run('SELECT job FROM actors WHERE id=?', [$actor])->fetchColumn());
     }
 
-    /** @return array<int,array{done:int,kills:int}> quest faksi lain (data lama) diabaikan */
+    /** @return array<int,array{done:int,kills:int[]}> quest faksi lain (data lama) diabaikan */
     private function state(int $actor): array
     {
         $out = [];
         $east = $this->isEast($actor);
-        foreach ($this->db->run('SELECT quest_id, done, kills FROM quests WHERE actor_id=?', [$actor])->fetchAll() as $r) {
+        foreach ($this->db->run('SELECT * FROM quests WHERE actor_id=?', [$actor])->fetchAll() as $r) {
             if (!self::allowed((int)$r['quest_id'], $east)) {
                 continue;
             }
-            $out[(int)$r['quest_id']] = ['done' => (int)$r['done'], 'kills' => (int)$r['kills']];
+            $out[(int)$r['quest_id']] = ['done' => (int)$r['done'], 'kills' => [(int)$r['kills'], (int)$r['kills2'], (int)$r['kills3']]];
         }
         return $out;
     }
@@ -137,7 +208,7 @@ final class Quests
                     $mark($q[1], self::SIGN_AVAILABLE);
                 }
             } elseif (!$s['done']) {
-                $mark($q[2], $q[8] && $s['kills'] < $q[8][2] ? self::SIGN_DOING : self::SIGN_SUBMIT);
+                $mark($q[2], self::hunted($id, $s['kills']) ? self::SIGN_SUBMIT : self::SIGN_DOING);
             }
         }
         return $signs;
@@ -171,31 +242,40 @@ final class Quests
     }
 
     /** Format Mission.fromBytes. */
-    private static function blob(int $id, int $kills): string
+    private static function blob(int $id, array $kills = [0, 0, 0]): string
     {
-        [$name, , $target, $summary, $offer, $done, $exp, $silver, $kill] = self::LIST[$id];
+        [$name, , $target, $summary, $offer, $done, $exp, $silver] = self::LIST[$id];
         [$map, $gx, $gy] = Monsters::position($target);
         $b = pack('n', $id) . self::utf($name) . pack('C', 1) . self::utf($summary) . self::utf($offer)
             . pack('n2C', self::SHOW_GUIDE | (self::PREV[$id] === 0 ? self::GUIDE_MISSION : 0), $map, $target) . pack('nC2', $map, $gx, $gy)
             . self::utf($offer) . self::utf($summary) . self::utf($done)
-            . pack('Nn2', $exp, 0, $silver) . pack('C2', 0, 0);   // tanpa hadiah barang
+            . pack('Nn2', $exp, 0, $silver);
+        $gift = self::LIST[$id][9] ?? null;                        // hadiah barang; tidak ada barang pilihan
+        if ($gift) {
+            [$label, , $icon, , , , $grade] = Items::CATALOG[$gift];
+            $b .= pack('CnC', 1, $gift, 1) . self::utf($label) . pack('C2', $icon, $grade);
+        } else {
+            $b .= pack('C', 0);
+        }
+        $b .= pack('C', 0);
         $prev = self::PREV[$id];
         if ($prev) {                                               // syarat terima: quest sebelumnya selesai
             $b .= pack('C', 1) . self::condition(9, pack('n', $prev) . self::utf(self::LIST[$prev][0]));
         } else {
             $b .= pack('C', 0);
         }
-        if ($kill === null) {
-            return $b . pack('C', 0);
+        $hunts = self::hunts($id);
+        $b .= pack('C', count($hunts));
+        foreach ($hunts as $i => [$monster, $label, $need]) {
+            $b .= self::condition(2, pack('n', $monster) . self::utf($label) . pack('C2', $need, min($kills[$i], $need)));
         }
-        [$monster, $label, $need] = $kill;
-        return $b . pack('C', 1) . self::condition(2, pack('n', $monster) . self::utf($label) . pack('C2', $need, min($kills, $need)));
+        return $b;
     }
 
     /** Blok 4 (bit quest selesai) dan blok 8 (quest yang sedang diambil). */
     public function writeState(Packet $p, int $actor): void
     {
-        $bits = [0, 0, 0];
+        $bits = array_fill(0, 8, 0);          // ID quest maksimum 63
         $active = [];
         foreach ($this->state($actor) as $id => $s) {
             if ($s['done']) {
@@ -219,7 +299,7 @@ final class Quests
             static fn($id) => self::LIST[$id][1] === $npc && self::allowed($id, $east)));
         $out = (new Packet(14501))->wByte(count($ids));
         foreach ($ids as $id) {
-            World::bytes($out, self::blob($id, 0));
+            World::bytes($out, self::blob($id));
         }
         return $out->wByte(0)->wByte(0);   // grup monster, monster
     }
@@ -245,8 +325,12 @@ final class Quests
     {
         $s = $this->state($actor)[$id] ?? null;
         $q = self::LIST[$id] ?? null;
-        if (!$q || !$s || $s['done'] || $q[2] !== $npc || ($q[8] && $s['kills'] < $q[8][2])) {
+        if (!$q || !$s || $s['done'] || $q[2] !== $npc || !self::hunted($id, $s['kills'])) {
             return (new Packet(14503))->wByte(1)->wStr('Quest belum selesai');
+        }
+        $gift = $q[9] ?? null;
+        if ($gift && !$this->items->add($actor, $gift, 1)) {
+            return (new Packet(14503))->wByte(1)->wStr('Tas penuh, kosongkan satu tempat dulu');
         }
         [, , , , , , $gain, $silver] = $q;
         $a = $this->db->run('SELECT level, exp FROM actors WHERE id=?', [$actor])->fetch();
@@ -267,9 +351,13 @@ final class Quests
         if ($up) {
             $out->wInt($exp)->wInt(Stats::expMax($level))->wShort($up * Skills::SP_PER_LEVEL)->wByte($up * Stats::POINTS_PER_LEVEL);
         }
-        return $out->wInt(0)->wByte(0)                          // magic exp, magic level
-            ->wByte(0)->wByte(0)->wByte(0)                      // pet, barang hilang, barang baru
-            ->wByte(0)->wByte(0);                               // kota, hadiah khusus
+        $out->wInt(0)->wByte(0)                                 // magic exp, magic level
+            ->wByte(0)->wByte(0)->wByte($gift ? 1 : 0);         // pet, barang hilang, barang baru
+        if ($gift) {
+            $out->wByte(1)->wByte(1)->wByte(0);                 // barang baru, jumlah, slot (dihitung klien)
+            Items::writeItem($out, $gift, 1, 0);
+        }
+        return $out->wByte(0)->wByte(0);                               // kota, hadiah khusus
     }
 
     /**
@@ -279,41 +367,52 @@ final class Quests
     public function route(int $actor, int $from, int $mode, int $arg, int $npc = 0): Packet
     {
         $goal = null;
+        $east = $this->isEast($actor);
         if ($mode === 2 && isset(self::LIST[$arg])) {
             $s = $this->state($actor)[$arg] ?? null;
             $q = self::LIST[$arg];
             $npc = $s === null ? $q[1] : $q[2];
-            if ($s && !$s['done'] && $q[8] && $s['kills'] < $q[8][2]) {   // masih berburu
-                foreach (array_keys(World::NAMES) as $map) {
-                    $at = Monsters::spawnOf($map, $q[8][0]);
-                    if ($at) {
-                        $goal = [$map, ...$at];
-                        break;
-                    }
+            foreach ($s && !$s['done'] ? self::hunts($arg) : [] as $i => [$monster, , $need]) {
+                if ($s['kills'][$i] < $need) {               // masih berburu
+                    $goal = $this->huntingGround($monster, $from, $east);
+                    break;
                 }
             }
         }
         if (!$goal && in_array($npc, self::PEOPLE, true)) {
             $goal = Monsters::position($npc);
         }
-        $hop = $goal && $goal[0] !== $from ? Monsters::portal($from, $goal[0]) : null;
-        if (!$goal || ($goal[0] !== $from && !$hop)) {
+        $hops = $goal ? Monsters::path($from, $goal[0], $east) : null;
+        if ($hops === null) {
             return (new Packet(10518))->wByte(-1)->wStr('Tujuan tidak ditemukan');
         }
-        $out = (new Packet(10518))->wByte(0)->wByte($hop ? 1 : 0);
-        if ($hop) {
-            [$gx, $gy, $map, $x, $y] = $hop;
+        $out = (new Packet(10518))->wByte(0)->wByte(count($hops));
+        foreach ($hops as [$gx, $gy, $map, $x, $y]) {
             $out->wByte($gx)->wByte($gy)->wShort($map)->wByte($x)->wByte($y);
         }
         return $out->wByte($goal[1])->wByte($goal[2]);
     }
 
+    /** @return array{int,int,int}|null [peta, gx, gy]: peta sekarang diutamakan, lalu yang bisa didatangi */
+    private function huntingGround(int $monster, int $from, bool $east): ?array
+    {
+        foreach ([$from, ...array_reverse(array_keys(World::NAMES))] as $map) {
+            $at = World::allowed($map, $east) ? Monsters::spawnOf($map, $monster) : null;
+            if ($at) {
+                return [$map, ...$at];
+            }
+        }
+        return null;
+    }
+
     /** Catat monster yang dikalahkan untuk quest berburu. */
     public function killed(int $actor, int $monster, int $count): void
     {
-        foreach (self::LIST as $id => $q) {
-            if ($q[8] && $q[8][0] === $monster) {
-                $this->db->run('UPDATE quests SET kills=kills+? WHERE actor_id=? AND quest_id=? AND done=0', [$count, $actor, $id]);
+        foreach (array_keys(self::LIST) as $id) {
+            $i = array_search($monster, array_column(self::hunts($id), 0), true);
+            if ($i !== false) {
+                $column = ['kills', 'kills2', 'kills3'][$i];
+                $this->db->run("UPDATE quests SET $column=$column+? WHERE actor_id=? AND quest_id=? AND done=0", [$count, $actor, $id]);
             }
         }
     }

@@ -20,8 +20,8 @@ final class GameServer
     public function __construct(private Database $db, private array $config)
     {
         $this->social = new Social();
-        $this->items = new Items($db);
-        $this->quests = new Quests($db);
+        $this->items = new Items($db, new Pets($db));
+        $this->quests = new Quests($db, $this->items);
         $this->skills = new Skills($db);
     }
 
@@ -54,6 +54,7 @@ final class GameServer
             11003 => $this->attributes($p, $conn),
             14001, 14002 => $this->skill($p, $conn),
             10535 => (new Packet(10535))->wByte(0),   // tidak ada sprite tambahan
+            15502, 15511 => $this->pet($p, $conn),
             12004 => $this->shopList($p, $conn),
             12005 => $this->shopBuy($p, $conn),
             12006 => $this->shopSell($p, $conn),
@@ -83,7 +84,7 @@ final class GameServer
             ->wByte(0)->wShort(0)
             ->wByte(0)->wInt(0);
         $east = World::isEastern((int)$a['job']);
-        if ((int)$a['map'] === ($east ? World::GATE : World::HALL)              // peta milik faksi lain
+        if (!World::allowed((int)$a['map'], $east)              // peta milik faksi lain
             || !World::canWalk((int)$a['map'], (int)$a['gx'], (int)$a['gy'])) {  // posisi lama kini tertutup
             $map = World::VILLAGE;
             [$a['map'], $a['gx'], $a['gy']] = [$map, ...World::START];
@@ -115,7 +116,7 @@ final class GameServer
         $reply = $this->block($a, $flag);
         $this->mapBlocks($reply, $a, $flag);
         $conn['send']($reply);                       // data dunia dulu,
-        $this->social->join($conn['id'], $conn['send'], $a); // baru pemain lain
+        $this->social->join($conn['id'], $conn['send'], $a, $this->items->pets->brief((int)$a['id'])); // baru pemain lain
         return null;
     }
 
@@ -143,8 +144,8 @@ final class GameServer
         }
         $to = $p->short();
         $a = $this->actor($conn);
-        $portal = Monsters::portal((int)$a['map'], $to);
-        if (!$portal || $to === (World::isEastern((int)$a['job']) ? World::GATE : World::HALL)) {
+        $portal = Monsters::portal((int)$a['map'], $to, World::isEastern((int)$a['job']));
+        if (!$portal) {
             return $this->fail(10506, 'Tidak bisa pindah ke sana');
         }
         [, , $map, $x, $y] = $portal;
@@ -157,7 +158,7 @@ final class GameServer
         World::writeMap($out, $map);
         $this->mapBlocks($out, $a, 1024 | 2048 | 4096);
         $conn['send']($out);
-        $this->social->join($conn['id'], $conn['send'], $a);
+        $this->social->join($conn['id'], $conn['send'], $a, $this->items->pets->brief((int)$a['id']));
         return null;
     }
 
@@ -210,7 +211,7 @@ final class GameServer
             $conn['send']($tail((new Packet(12502))->wByte(0)));
             $a = $this->actor($conn);
             $restore = $this->block($a, 2 | 16);
-            World::player($restore, $a, $this->skills->points((int)$a['id'], (int)$a['level']));
+            World::player($restore, $a, $this->skills->points((int)$a['id'], (int)$a['level']), $this->items->pets);
             $this->items->writeBag($restore, $conn['actor']);
             return $restore;
         }
@@ -237,8 +238,9 @@ final class GameServer
             $out->wInt($exp)->wInt(Stats::expMax($level))->wShort($up * Skills::SP_PER_LEVEL)->wByte($up * Stats::POINTS_PER_LEVEL);
         }
         $out->wInt(0)->wByte(0)                               // magic exp, magic level
-            ->wByte(0)->wByte(0)                              // tas penuh, punya pet
-            ->wByte(1)->wShort($type)->wByte($count)          // monster terbunuh
+            ->wByte(0);                                       // tas penuh
+        $this->items->pets->reward($out, $conn['actor'], $gainExp, $level);
+        $out->wByte(1)->wShort($type)->wByte($count)          // monster terbunuh
             ->wByte(0)->wByte(0);                             // escort, item
         $this->quests->writeSigns($out, $conn['actor']);      // status misi NPC
         return $tail($out);
@@ -265,7 +267,7 @@ final class GameServer
         }
     }
 
-    /** Operasi tas: 2 buang, 3 pakai, 8 pakai banyak. waitType 0 = klien tidak menunggu balasan. */
+    /** Operasi tas: 1 pasang, 2 lepas, 3 pakai, 4 buang, 8 pakai banyak. waitType 0 = klien tidak menunggu balasan. */
     private function bag(Packet $p, array $conn): ?Packet
     {
         if (!isset($conn['actor'])) {
@@ -274,10 +276,23 @@ final class GameServer
         $wait = $p->byte();
         $type = $p->byte();
         $slot = $p->short();
-        $row = $this->items->row($conn['actor'], $slot);
+        $actor = $conn['actor'];
+        $pets = $this->items->pets;
+        if ($pets->at($actor, $slot)) {
+            return $this->petBag($wait, $type, $slot, $conn);
+        }
+        $row = $this->items->row($actor, $slot);
         $done = false;
-        if ($row && ($type === 2 || $type === 3)) {
-            $done = $this->items->remove($conn['actor'], $slot, $type === 2 ? (int)$row['qty'] : 1);
+        if ($row && $type === 3 && Items::CATALOG[(int)$row['item_id']][4] === Items::PET_EGG) {
+            $this->items->remove($actor, $slot, 1);        // telur habis lebih dulu, jadi selalu ada tempat
+            $pet = $pets->create($actor, $this->items->freeSlot($actor), Items::CATALOG[(int)$row['item_id']][5]);
+            $out = (new Packet(12001))->wByte($wait)->wByte(0)  // tidak ada barang lain yang hilang
+                ->wByte(1)->wByte(1)->wByte(1)->wByte(0);       // 1 barang baru, baru, jumlah, slot (diabaikan klien)
+            Pets::writeItem($out, $pet);
+            return $out;
+        }
+        if ($row && ($type === 4 || $type === 3)) {
+            $done = $this->items->remove($actor, $slot, $type === 4 ? (int)$row['qty'] : 1);
         } elseif ($row && $type === 8) {
             $p->byte();                                    // flag upgrade
             $done = $this->items->remove($conn['actor'], $slot, $p->int());
@@ -287,6 +302,45 @@ final class GameServer
         }
         return $done ? (new Packet(12001))->wByte($wait)
             : (new Packet(12001))->wByte(-1)->wStr('Barang tidak bisa dipakai');
+    }
+
+    /** Pet di dalam tas atau yang sedang aktif: pasang, istirahatkan, lepas. */
+    private function petBag(int $wait, int $type, int $slot, array $conn): Packet
+    {
+        $actor = $conn['actor'];
+        $pets = $this->items->pets;
+        $out = (new Packet(12001))->wByte($wait);
+        if ($type === 1 && $pets->equip($actor, $slot)) {
+            $pets->writeDetail($out, $pets->at($actor, Pets::ACTIVE));
+        } elseif ($type === 2 && $slot === Pets::ACTIVE && ($free = $this->items->freeSlot($actor)) !== null) {
+            $pets->rest($actor, $free);
+            $out->wShort($free);
+        } elseif (!($type === 4 && $pets->release($actor, $slot))) {
+            return $this->fail(12001, 'Pet tidak bisa diproses, periksa isi tas');
+        }
+        $this->social->petChanged($conn['id'], $pets->brief($actor));
+        return $out;
+    }
+
+    /** 15502 lihat pet di tas, 15511 ganti nama (gratis). */
+    private function pet(Packet $p, array $conn): ?Packet
+    {
+        if (!isset($conn['actor'])) {
+            return null;
+        }
+        $pets = $this->items->pets;
+        $slot = $p->short();
+        if ($p->type === 15502) {
+            $pet = $pets->at($conn['actor'], $slot);
+            return $pet ? $pets->writeDetail((new Packet(15502))->wByte(0), $pet) : $this->fail(15502, 'Pet tidak ditemukan');
+        }
+        if (!$pets->rename($conn['actor'], $slot, $p->str())) {
+            return $this->fail(15511, 'Nama pet 1-12 huruf');
+        }
+        if ($slot === Pets::ACTIVE) {
+            $this->social->petChanged($conn['id'], $pets->brief($conn['actor']));
+        }
+        return (new Packet(15511))->wByte(0)->wInt(0)->wInt(0)->wInt((int)$this->actor($conn)['money']);
     }
 
     private function quest(Packet $p, array $conn): ?Packet
@@ -380,7 +434,7 @@ final class GameServer
         $shop = $p->short();
         $id = $p->int();
         $count = $p->byte();
-        if ($shop !== Items::SHOP_ID || !isset(Items::CATALOG[$id]) || $count < 1 || $count > 99) {
+        if ($shop !== Items::SHOP_ID || !in_array($id, Items::SHOP, true) || $count < 1 || $count > 99) {
             return $this->fail(12005, 'Pembelian tidak valid');
         }
         $price = Items::CATALOG[$id][3] * $count;
@@ -409,7 +463,7 @@ final class GameServer
         $slot = $p->short();
         $count = $p->byte();
         $row = $this->items->row($conn['actor'], $slot);
-        if (!$row || (int)$row['item_id'] !== $id || !$this->items->remove($conn['actor'], $slot, $count)) {
+        if (!$row || (int)$row['item_id'] !== $id || Items::CATALOG[$id][3] === 0 || !$this->items->remove($conn['actor'], $slot, $count)) {
             return $this->fail(12006, 'Barang tidak bisa dijual');
         }
         $this->db->run('UPDATE actors SET money=money+? WHERE id=?',

@@ -121,7 +121,7 @@ file_put_contents(sys_get_temp_dir() . '/pvtk_quest.bin', $offer->encode());
 check('Trưởng Thôn menawarkan 2 quest', $offer->byte() === 2);
 check('quest berantai tidak bisa dilompati', $q(14502, 7, 2)->byte() === 1);
 $r = $q(14502, 6, 1);
-check('tanda NPC dikirim setelah ambil', $r->byte() === 0 && $r->byte() === 12);
+check('tanda NPC dikirim setelah ambil', $r->byte() === 0 && $r->byte() === 16);
 check('batalkan quest', call((new Packet(14504))->wShort(1))->byte() === 0);
 $desa($rantai, 'desa:');
 
@@ -173,6 +173,79 @@ foreach ([[8, 20, 21, 0, 0], [9, 21, 21, 4, 5], [10, 21, 21, 5, 4], [11, 21, 20,
     }
     check("selesai quest $id", $q(14503, $to, $id)->byte() === 0);
 }
+// --- lanjutan Barat: Fengshu Lin, telur elang, pet ---
+$menang = static function (int $group, int $times) use ($s): Packet {
+    for ($i = 0; $i < $times; $i++) {
+        fwrite($s, (new Packet(12501))->encode());
+        usleep(1050000);
+        $r = call((new Packet(12502))->wInt(150)->wInt(100)->wInt(100)->wInt(100)->wShort(1)->wShort($group)->wByte(0)->wByte(0));
+    }
+    return $r;
+};
+$lompat = static fn(int $map) => call((new Packet(10506))->wShort($map)->wByte(0)->wByte(0)->wInt(64));
+$rute = static function (int $quest): array {       // [jumlah portal, peta terakhir]
+    $r = call((new Packet(10518))->wByte(2)->wShort($quest));
+    check("auto-track quest $quest", $r->byte() === 0);
+    $n = $r->byte();
+    for ($i = 0, $map = 0; $i < $n; $i++) {
+        $r->short(); $map = $r->short(); $r->short();
+    }
+    return [$n, $map];
+};
+$tas = static fn(int $wait, int $type, int $slot) => (new Packet(12001))->wByte($wait)->wByte($type)->wShort($slot);
+$telur = static fn() => (int)$db->query("SELECT slot FROM items WHERE item_id=30100 AND actor_id=$GLOBALS[actor]")->fetchColumn();
+check('ambil quest 20', $q(14502, 20, 20)->byte() === 0);
+check('rute ke Fengshu Lin: 1 portal', $rute(20) === [1, 5]);
+check('Barat tidak bisa ke peta Timur', $lompat(4)->byte() !== 0 && $lompat(3)->byte() !== 0);
+$r = $lompat(5);
+file_put_contents(sys_get_temp_dir() . '/pvtk_hutan.bin', $r->encode());
+check('pindah ke Fengshu Lin', $r->byte() === 0 && $r->int() === 5);
+check('selesai quest 20', $q(14503, 41, 20)->byte() === 0);
+$o = call((new Packet(14501))->wShort(41)->wByte(0)->wByte(0));
+file_put_contents(sys_get_temp_dir() . '/pvtk_quest.bin', $o->encode());
+check('ambil quest 21', $q(14502, 41, 21)->byte() === 0);
+$menang(30, 3);
+check('dua target: baru satu selesai, ditolak', $q(14503, 41, 21)->byte() === 1);
+$menang(31, 3);
+$r = $q(14503, 41, 21);
+file_put_contents(sys_get_temp_dir() . '/pvtk_telur.bin', $r->encode());
+check('selesai quest 21, dapat telur', $r->byte() === 0 && $telur() >= 30);
+check('telur tidak bisa dibeli', call((new Packet(12005))->wShort(1)->wInt(30100)->wByte(1)->wByte(0))->byte() === 255);
+check('telur tidak bisa dijual', call((new Packet(12006))->wShort(1)->wInt(30100)->wShort($telur())->wByte(1))->byte() === 255);
+$slot = $telur();
+$r = call($tas(1, 3, $slot)->wByte(0));
+file_put_contents(sys_get_temp_dir() . '/pvtk_menetas.bin', $r->encode());
+check('telur menetas', $r->byte() === 1 && $r->byte() === 0 && $r->byte() === 1 && !$telur());
+$pet = static fn() => $db->query("SELECT * FROM pets WHERE actor_id=$GLOBALS[actor]")->fetch(PDO::FETCH_ASSOC);
+$slot = (int)$pet()['slot'];
+$r = call((new Packet(15502))->wShort($slot));
+check('lihat pet di tas', $r->byte() === 0 && $r->byte() < 128);
+$r = call($tas(2, 1, $slot)->wByte(255)->wByte(0));
+file_put_contents(sys_get_temp_dir() . '/pvtk_pasang.bin', $r->encode());
+check('pet dipasang', $r->byte() === 2 && (int)$pet()['slot'] === 1);
+check('pet aktif tidak bisa dilepas-bebaskan', call($tas(20, 4, 1)->wInt(24)->wByte(0))->byte() === 255);
+$r = call($tas(3, 2, 1)->wByte(0));
+check('pet istirahat', $r->byte() === 3 && $r->short() === (int)$pet()['slot'] && (int)$pet()['slot'] >= 30);
+call($tas(2, 1, (int)$pet()['slot'])->wByte(255)->wByte(0));
+check('ganti nama pet', call((new Packet(15511))->wShort(1)->wStr('Rajawali'))->byte() === 0 && $pet()['name'] === 'Rajawali');
+check('ambil quest 22', $q(14502, 41, 22)->byte() === 0);
+$r = $menang(32, 1);
+file_put_contents(sys_get_temp_dir() . '/pvtk_petnaik.bin', $r->encode());
+check('pet ikut naik level', (int)$pet()['level'] > 1);
+check('selesai quest 22', $q(14503, 40, 22)->byte() === 0);
+check('ambil quest 23', $q(14502, 40, 23)->byte() === 0);
+$menang(36, 5);
+check('selesai quest 23', $q(14503, 41, 23)->byte() === 0);
+check('ambil quest 24', $q(14502, 41, 24)->byte() === 0);
+$lompat(2);
+check('selesai quest 24', $q(14503, 21, 24)->byte() === 0);
+check('ambil quest 25', $q(14502, 21, 25)->byte() === 0);
+$menang(33, 4); $menang(34, 4); $menang(35, 2);
+check('selesai quest 25', $q(14503, 21, 25)->byte() === 0);
+$w = call((new Packet(2))->wInt($actor));
+file_put_contents(sys_get_temp_dir() . '/pvtk_enter.bin', $w->encode());
+$d = call((new Packet(10503))->wShort(1)->wByte(0)->wInt(15360)->wByte(0)->wByte(0));
+file_put_contents(sys_get_temp_dir() . '/pvtk_world.bin', $d->encode());
 check('pulang ke desa', call((new Packet(10506))->wShort(1)->wByte(0)->wByte(0)->wInt(64))->byte() === 0);
 
 // --- faksi Timur: mulai di desa, lalu portal ke Điện Đón Khách ---
@@ -202,6 +275,22 @@ foreach ([[14, 6, 30, 0, 0], [15, 30, 30, 7, 4], [16, 30, 31, 0, 0], [17, 31, 32
     }
     check("Timur: selesai quest $id", $q(14503, $to, $id)->byte() === 0);
 }
+foreach ([[26, 30, 50, []], [27, 50, 50, [[40, 5]]], [28, 50, 51, [[41, 5]]], [29, 51, 51, [[42, 5], [43, 5]]], [30, 51, 51, [[44, 1]]],
+    [31, 51, 50, [[45, 5], [46, 5], [47, 1]]], [32, 50, 50, [[48, 5]]], [33, 50, 50, [[49, 3]]]] as [$id, $from, $to, $hunts]) {
+    check("Timur: ambil quest $id", $q(14502, $from, $id)->byte() === 0);
+    if ($id === 26) {
+        check('Timur: rute ke Shenjian Guangchang', $rute(26) === [1, 4]);
+        $r = $lompat(4);
+        file_put_contents(sys_get_temp_dir() . '/pvtk_lapangan.bin', $r->encode());
+        check('Timur: pindah ke Shenjian Guangchang', $r->byte() === 0 && $r->int() === 4);
+    }
+    foreach ($hunts as [$group, $times]) {
+        $menang($group, $times);
+    }
+    check("Timur: selesai quest $id", $q(14503, $to, $id)->byte() === 0);
+}
+check('Timur: dapat telur', $telur() >= 30);
+check('Timur: pulang dua portal', $lompat(3)->byte() === 0 && $lompat(1)->byte() === 0);
 $actor = $barat;
 call((new Packet(2))->wInt($actor));
 

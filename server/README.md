@@ -37,7 +37,7 @@ Cổng Làng (5 quest). Tombol Auto-Track jalan.
 NPC toko menjual ramuan HP kecil/besar dan MP. Karakter baru mulai dengan 50 silver.
 
 Tata peta, urutan persis quest, kalimat, dan angka monster buatan sendiri (nama NPC dan peta mengikuti teks di APK).
-Belum: chat negara/tim/aliansi, perlengkapan, party.
+Belum: chat negara/tim/aliansi, perlengkapan, tunggangan, party, skill pet.
 Opcode yang belum ditangani tercatat di `journalctl -u pvtk` sebagai [belum diimplementasi].
 
 Untuk pribadi dan teman dekat. Lalu lintas game tidak terenkripsi: pakai password khusus.
@@ -47,3 +47,12 @@ Untuk pribadi dan teman dekat. Lalu lintas game tidak terenkripsi: pakai passwor
 - `src/Skills.php`: guru skill di alun-alun desa (Barat: Chiến Sĩ dan Pháp Sư; Timur: Hiệp Khách dan Tu Chân). Naik level = 20 poin skill. Nama skill dari kamus APK; angka daya, MP, dan biaya buatan sendiri.
 - `src/Sprites.php`: susunan rambut, baju, dan topi tiap warga (opcode 10520). Gambarnya sudah ada di APK.
 - Peta desa dan Điện Đón Khách meniru gaya video TWOL Cina (tebing, air, jembatan); tata letaknya perkiraan karena data peta asli hanya ada di server resmi.
+
+## Peta lanjutan dan pet
+
+- Barat: Fengshu Lin (枫树林) lewat Penjaga Hutan di selatan Cunkou, quest 20-25. Timur: Shenjian Guangchang (神剑广场)
+  lewat Murid Shushan di selatan Yingke Dian, quest 26-33.
+- Dari teks APK: nama tokoh, jenis dan jumlah buruan, EXP/silver quest 21-23 dan 25-33, posisi Leien Zhanglao dan Xieling Tufu,
+  serta telur elang (ID 30100) sebagai hadiah quest 21 dan 28. Buatan sendiri: tata peta, kekuatan monster, kalimat, urutan persis.
+- Pet: pakai telur dari tas, elang langsung terpasang. Ikut bertarung, mendapat EXP battle, levelnya tidak melewati level pemilik.
+  Atributnya (src/Pets.php) buatan sendiri.
