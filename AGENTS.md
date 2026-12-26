@@ -1,0 +1,60 @@
+# AGENTS.md
+
+Panduan untuk agent AI (dan orang) yang melanjutkan proyek ini. Baca juga `docs/PROYEK.md` (latar dan status) dan `docs/PROTOKOL.md`.
+
+## Ringkas
+Server private game MIDlet "PVTK" (WorldOL, klien APK Vietnam berteks Inggris) untuk dipakai pemilik dan teman dekat. Server aktif ditulis dalam **Rust** (`backend/`), panel admin **React** (`panel/`).
+
+## Komunikasi
+- Balas dalam **bahasa Indonesia**, ringkas (pemilik sering membaca di HP).
+- Komentar kode, pesan commit, dan teks dalam game: bahasa Indonesia.
+- Preferensi pemilik untuk pemrograman di luar proyek ini: PHP. Untuk backend proyek ini dipilih Rust.
+
+## Peta repo
+| Folder | Isi |
+|---|---|
+| `backend/` | server game + API panel (Rust). Detail: `backend/README.md` |
+| `panel/` | sumber panel React/Vite; hasil build masuk `server/admin/web` (ditanam ke binary) |
+| `server/` | `install.sh`, skrip bantu, server PHP lama (`src/`), uji (`tests/`) |
+| `alat/` | pembuat paket gambar panel dari APK, pembaca rekaman |
+| `musik/`, `patch-apk.sh`, `.github/workflows/build-apk.yml` | patch dan build APK (hanya repo private) |
+
+## Perintah
+```bash
+cd backend && cargo test && cargo build --release
+cd panel && npm ci && npm run build          # hanya bila panel diubah; commit hasilnya di server/admin/web
+
+# server uji (folder data terpisah)
+export PVTK_DB=/tmp/uji/t.sqlite PVTK_IP=127.0.0.1 PVTK_PANEL_PORT=31443 PVTK_PANEL_LOCAL=38090
+PVTK_OPEN_REGISTER=1 backend/target/release/pvtk-server &
+cd server && php tests/smoke.php && php tests/multi.php && php tests/fitur.php
+# uji panel: database kosong, buat password, jalankan ulang server, lalu
+#   backend/target/release/pvtk-server password-panel      (mencetak password)
+#   php tests/admin.php <password>
+```
+`smoke`/`multi`/`fitur` memakai port 30000 dan `fitur.php` menulis langsung ke database `PVTK_DB`. Jangan jalankan uji terhadap database pemain.
+
+## Rilis
+1. Naikkan `version` di `backend/Cargo.toml` (dan `Cargo.lock`). Tanpa ini tidak ada rilis baru.
+2. Push ke `main`. `.github/workflows/server.yml` menguji, membangun binary musl, membuat rilis `server-v<versi>`.
+3. Di VPS: `cd ~/pvtk_game && git pull && cd server && sudo bash install.sh <IP-VPS>` (database dicadangkan otomatis).
+
+Perubahan harus berlaku lewat update itu saja, tanpa langkah manual tambahan di VPS (migrasi tabel ada di `backend/src/db.rs`).
+
+## Aturan yang wajib dijaga
+- Setiap opcode yang **ditunggu** klien harus dijawab. Tanpa jawaban, layar game beku sampai 90 detik, dan setelah 3 kali koneksi ditutup. Fitur baru: keluarkan opcode-nya dari `backend/src/closed.rs`, lalu tambahkan di `game.rs` (daftar `IN_WORLD` + `match`).
+- Balasan harus persis seperti yang dibaca klien. Cek parser klien (hasil dekompilasi APK milik sendiri) sebelum menulis format.
+- Data karakter lama tidak boleh hilang saat update. Nomor karakter harus >= 1001.
+- Jumlah per daftar dibaca klien sebagai byte bertanda (maksimal 127).
+- Angka dan cerita buatan sendiri harus ditandai begitu; jangan diklaim asli.
+
+## Batasan
+- **Jangan** masukkan ke repo (repo publik): APK, aset/gambar/musik game, `gambar-pvtk.json`, keystore, rekaman `.pcap`/`.jsonl`, password, database, kode dekompilasi.
+- Jangan meminta password lewat chat.
+- Jangan membobol proteksi bot situs, proteksi APK (NetEase), atau enkripsi aset.
+- Jangan unduh APK dari mirror pihak ketiga yang tidak tepercaya; pemilik yang mengunduh dan mengirim.
+- Rekaman server asli hanya pasif, hanya permainan pemilik sendiri.
+- Jangan minta data akun pemain atau berkas internal perusahaan dari pihak lain.
+
+## Status verifikasi
+Uji otomatis lolos di 1.1.0 dan fitur utama dicoba dengan kode klien dari APK. **Belum dikonfirmasi di HP** untuk fitur 1.1.0.

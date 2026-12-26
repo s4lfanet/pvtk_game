@@ -1,0 +1,37 @@
+# Proyek PVTK private server
+
+## Tujuan
+Memainkan PVTK di server buatan sendiri (VPS Ubuntu, x86_64) bersama teman dekat, semirip mungkin dengan aslinya, dengan isi (quest, item, skill, dungeon, dll.) yang bisa diatur dari panel web berikon sesuai APK.
+
+## Asal game
+- Klien yang dipakai: PVTK English v35.2 (terjemahan dari versi Vietnam), MIDlet J2ME di atas emulasi Android.
+- Game aslinya dari Tiongkok: 世界OL / TWOL. Pemilik ingin alur awal (pembuatan karakter, tutorial) mengikuti versi Tiongkok.
+- APK Tiongkok sudah dilihat, tetapi proteksinya tidak dibongkar; server ini melayani protokol klien Vietnam/Inggris.
+
+## Status (server 1.1.0)
+Sudah ada:
+- Akun, karakter, mode tamu; peta, gerak, pemain lain, chat
+- Battle lokal, EXP, level, barang jatuhan, dungeon dengan jatah harian
+- Quest dan auto-jalan, toko beli/jual, perlengkapan, skill (belajar, turunkan, lupakan)
+- Pet: telur, pasang, ganti nama, tiket EXP, batu potensi/pemurni, skill pet
+- Surat (silver, barang, tagihan), teman/blokir, lihat pemain, peringkat, gudang, bantuan
+- Panel admin HTTPS: data game, pemain, setelan, gambar
+
+Belum ada (dijawab "belum tersedia"):
+- Party, PK dan battle remote (perlu simulasi battle di server)
+- Evolusi dan gabung pet
+- Upgrade, permata, dan set perlengkapan
+- Negara/aliansi, arena, escort, mercenary, achievement, aktivitas harian, kios pemain
+
+## Kekurangan yang diketahui
+- Battle dihitung di HP pemain; server hanya memeriksa dasar, jadi bisa dicurangi.
+- Lalu lintas game tidak terenkripsi: pakai password khusus.
+- Tata peta, urutan quest, kalimat, dan angka monster sebagian besar buatan sendiri. Nama NPC/peta dan sebagian hadiah quest dari teks APK.
+- `README.md` di akar masih menyebut server PHP; yang aktif adalah Rust.
+- Build APK menolak jalan di repo publik. Keystore disimpan di repo pada build pertama, jadi repo harus private dulu.
+
+## Ide lanjutan
+1. Coba fitur 1.1.0 di HP, perbaiki dari `journalctl -u pvtk -n 50`.
+2. Upgrade/permata perlengkapan.
+3. Evolusi dan gabung pet.
+4. Party, lalu battle remote.
