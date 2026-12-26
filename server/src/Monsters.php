@@ -39,9 +39,10 @@ final class Monsters
     ];
 
     // NPC yang ikut bertarung di pihak pemain. Teks quest asli di APK: "Trân Ni akan membantumu" (4 Lính Tà Linh).
-    // Di teks asli hanya untuk grup 5; grup 4 dan 6 (medan yang sama) ditambahkan agar pemain baru terbantu.
-    private const HELPERS = [4 => 20, 5 => 20, 6 => 20];       // groupId => id di FIGHTERS
+    // Di teks asli hanya untuk grup 5; grup 4 dan 6 (medan yang sama) dan Ziyan (Timur, 7-10) ditambahkan agar pemain baru terbantu.
+    private const HELPERS = [4 => 20, 5 => 20, 6 => 20, 7 => 21, 8 => 21, 9 => 21, 10 => 21];       // groupId => id di FIGHTERS
     private const FIGHTERS = [
+        21 => ['紫嫣 Ziyan', 419, 6, 260, 14, 22],
         20 => ['珍妮 Zhenni', 416, 8, 320, 20, 30],   // sprite battle, level, hp, atkMin, atkMax; angka buatan sendiri
     ];
 
