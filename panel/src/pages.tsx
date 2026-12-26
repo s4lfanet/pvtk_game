@@ -38,7 +38,9 @@ export function List({ page }: { page: Page }) {
   const tags = useMemo(() => {
     const n = new Map<string, number>()
     all.forEach(e => e.tag && n.set(e.tag, (n.get(e.tag) ?? 0) + 1))
-    return [...n]
+    // yang paling sering dicari ditaruh di atas
+    const first = (t: string) => ['Senjata', 'Tunggangan'].includes(t) ? 0 : 1
+    return [...n].sort((a, b) => first(a[0]) - first(b[0]))
   }, [all])
   const jobs = useMemo(() => [...new Set(all.map(e => e.job))].filter(Boolean) as string[], [all])
   const tag = tags.some(t => t[0] === f.tag) ? f.tag : '', job = jobs.includes(f.job) ? f.job : ''
@@ -51,43 +53,53 @@ export function List({ page }: { page: Page }) {
     if (f.sort === 'baru') list.sort((a, b) => +world.diubah[kind].has(b.id) - +world.diubah[kind].has(a.id) || b.id - a.id)
     return list
   }, [all, f.q, f.sort, tag, job, world, kind])
-  const grid = f.view === 'kisi'
+  const grid = f.view === 'kisi', rail = tags.length > 1
+  const pic = found[0]?.pic ?? all[0]?.pic
   return (
     <>
-      <div className="head"><h1>{page.judul} <span className="count">{all.length}</span></h1>{page.tambah && <a className="button" href={`#/${kind}/baru`}>Tambah</a>}</div>
-      <p className="dim">{page.tentang}</p>
+      <div className="banner">
+        <div><h1>{page.judul}</h1><p>{found.length === all.length ? `${all.length} data` : `${found.length} dari ${all.length} data`}</p></div>
+        {pic && <Tile pic={pic} size={52} />}
+        {page.tambah && <a className="button" href={`#/${kind}/baru`}>Tambah</a>}
+      </div>
+      <p className="dim small">{page.tentang}</p>
       {!Object.keys(images).length && <p className="notice">Gambar dari APK belum dipasang. <a href="#/setelan">Pasang di Pengaturan</a></p>}
-      {tags.length > 1 && <div className="chips" role="group" aria-label="Kategori">
-        <button aria-pressed={!tag} onClick={() => set({ tag: '' })}>Semua <i>{all.length}</i></button>
-        {tags.map(([t, n]) => <button key={t} aria-pressed={t === tag} onClick={() => set({ tag: t })}>{t} <i>{n}</i></button>)}</div>}
       <div className="tools">
         <input type="search" placeholder="Cari nama atau nomor" aria-label={`Cari ${page.judul}`} value={f.q} onChange={e => set({ q: e.target.value })} />
         {jobs.length > 1 && <select aria-label="Kelas" value={job} onChange={e => set({ job: e.target.value })}><option value="">Semua kelas</option>{jobs.map(j => <option key={j}>{j}</option>)}</select>}
         <select aria-label="Urutkan" value={f.sort} onChange={e => set({ sort: e.target.value })}>
           <option value="id">Urut nomor</option><option value="nama">Urut nama</option>{leveled && <option value="level">Urut level</option>}<option value="baru">Yang diubah dulu</option></select>
-        <button className="second" aria-pressed={grid} onClick={() => set({ view: grid ? 'daftar' : 'kisi' })}>{grid ? 'Tampil daftar' : 'Tampil kisi'}</button>
+        <button className="second" aria-pressed={grid} onClick={() => set({ view: grid ? 'daftar' : 'kisi' })}>{grid ? 'Daftar' : 'Kisi'}</button>
       </div>
-      <p className="dim small" role="status">{found.length} dari {all.length}</p>
-      <ul className={grid ? 'list cells' : 'list'}>
-        {found.slice(0, limit).map(e => (
-          <li key={e.id}><a href={`#/${kind}/${e.id}`} className={e.grade !== undefined ? `q${e.grade}` : undefined}>
-            <Tile pic={e.pic} size={grid ? 64 : 56} />
-            <span className="what">
-              <span className="name"><strong>{e.name}</strong>{e.level > 0 && <span className="lv">Lv {e.level}</span>}</span>
-              {!grid && <><span className="dim">{[e.job, e.note].filter(Boolean).join(', ')}</span>
-                {e.stats.length > 0 && <span className="stats">{e.stats.map(([k, v]) => <span key={k}><small>{k}</small> {v}</span>)}</span>}
-                <Extras page={page} row={world.data[kind].get(e.id)!} /></>}
-              <span className="id">{e.grade !== undefined && !grid && <span className="grade">{GRADES[e.grade]}</span>}<span>#{e.id}</span>{world.diubah[kind].has(e.id) && <em>diubah</em>}</span>
-            </span></a></li>))}
-      </ul>
-      {!found.length && <p>Tidak ada yang cocok. Ubah kata pencarian atau pilih “Semua”.</p>}
-      {found.length > limit && <button className="second" onClick={() => setLimit(limit + 100)}>Tampilkan lagi ({found.length - limit})</button>}
+      <div className={rail ? 'board railed' : 'board'}>
+        {rail && <div className="rail" role="group" aria-label="Kategori">
+          <button aria-pressed={!tag} onClick={() => set({ tag: '' })}>Semua <i>{all.length}</i></button>
+          {tags.map(([t, n]) => <button key={t} aria-pressed={t === tag} onClick={() => set({ tag: t })}>{t} <i>{n}</i></button>)}</div>}
+        <div className="results">
+          <ul className={grid ? 'list cells' : 'list'}>
+            {found.slice(0, limit).map(e => (
+              <li key={e.id}><a href={`#/${kind}/${e.id}`} className={e.grade !== undefined ? `q${e.grade}` : undefined}>
+                <Tile pic={e.pic} size={grid ? 56 : 48} />
+                <span className="what">
+                  <strong>{e.name}</strong>
+                  <span className="meta">{e.level > 0 && <span className="lv">Lv {e.level}</span>}{e.grade !== undefined && !grid && <span className="grade">{GRADES[e.grade]}</span>}
+                    <span>#{e.id}</span>{world.diubah[kind].has(e.id) && <em>diubah</em>}</span>
+                  {!grid && <><span className="dim">{[e.job, e.note].filter(Boolean).join(', ')}</span>
+                    {e.stats.length > 0 && <span className="stats">{e.stats.map(([k, v]) => <span key={k}><small>{k}</small> <b>{v}</b></span>)}</span>}
+                    <Extras page={page} row={world.data[kind].get(e.id)!} /></>}
+                </span>
+                {!grid && <span className="go" aria-hidden>Ubah</span>}</a></li>))}
+          </ul>
+          {!found.length && <p>Tidak ada yang cocok. Ubah kata pencarian atau pilih “Semua”.</p>}
+          {found.length > limit && <button className="second" onClick={() => setLimit(limit + 100)}>Tampilkan lagi ({found.length - limit})</button>}
+        </div>
+      </div>
     </>
   )
 }
 
 /** Ganti password panel; perangkat lain otomatis keluar. */
-function PasswordForm() {
+export function Password() {
   const { fail, say } = useStore()
   const empty = { lama: '', baru: '', ulang: '' }
   const [v, setV] = useState(empty), [busy, setBusy] = useState(false)
@@ -101,9 +113,10 @@ function PasswordForm() {
   const box = (label: string, k: keyof typeof empty, auto: string, hint?: string) =>
     <Field label={label} hint={hint}><input type="password" autoComplete={auto} required minLength={k === 'lama' ? 1 : 8} maxLength={72} value={v[k]} onChange={e => setV({ ...v, [k]: e.target.value })} /></Field>
   return (
-    <form className="form card" onSubmit={submit}><h2 className="wide">Ganti password admin</h2>
+    <><h1>Ganti password</h1><p className="dim">Setelah diganti, perangkat lain yang masih masuk akan dikeluarkan. Kalau lupa, jalankan sudo pvtk-admin-password di VPS.</p>
+    <form className="form card" onSubmit={submit}>
       {box('Password lama', 'lama', 'current-password')}{box('Password baru', 'baru', 'new-password', 'Minimal 8 karakter.')}{box('Ulangi password baru', 'ulang', 'new-password')}
-      <div className="actions wide"><button disabled={busy}>{busy ? 'Menyimpan...' : 'Ganti password'}</button></div></form>
+      <div className="actions wide"><button disabled={busy}>{busy ? 'Menyimpan...' : 'Ganti password'}</button></div></form></>
   )
 }
 
@@ -156,7 +169,7 @@ export function Player({ id }: { id: number }) {
   )
 }
 
-export function Settings({ onLogout }: { onLogout: () => void }) {
+export function Settings() {
   const { fail, say, refresh, images, world } = useStore()
   const [s, setS] = useState<Record<string, string> | null>(null), [busy, setBusy] = useState(false)
   useEffect(() => { api<Record<string, string>>('setelan').then(setS, fail) }, [fail])
@@ -179,8 +192,6 @@ export function Settings({ onLogout }: { onLogout: () => void }) {
         <Field label="Pendaftaran akun dari dalam game"><select value={s.register} onChange={e => setS({ ...s, register: e.target.value })}><option value="">Ikuti setelan server</option><option value="0">Ditutup</option><option value="1">Dibuka</option></select></Field>
         <Field label="Pengumuman saat membuka game" wide><textarea rows={4} maxLength={500} value={s.notice} onChange={e => setS({ ...s, notice: e.target.value })} /></Field>
         <div className="actions wide"><button>Simpan</button></div></form>
-      <PasswordForm />
-      <button className="second" onClick={onLogout}>Keluar dari panel</button>
     </>
   )
 }

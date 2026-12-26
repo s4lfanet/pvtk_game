@@ -8,7 +8,10 @@ Memainkan PVTK di server buatan sendiri (VPS Ubuntu, x86_64) bersama teman dekat
 - Game aslinya dari Tiongkok: 世界OL / TWOL. Pemilik ingin alur awal (pembuatan karakter, tutorial) mengikuti versi Tiongkok.
 - APK Tiongkok sudah dilihat, tetapi proteksinya tidak dibongkar; server ini melayani protokol klien Vietnam/Inggris.
 
-## Status (server 1.4.0)
+## Status (server 1.5.0)
+
+- 1.5.0: tampilan panel baru (lihat `docs/DESIGN.md`).
+
 
 - 1.4.0: tunggangan, perlengkapan, dan pet tambahan; daftar database di panel dirancang ulang; login admin bertahan 30 hari; ganti password dari panel. Barang dan pet baru belum dicoba di HP.
 
