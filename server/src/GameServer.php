@@ -43,6 +43,7 @@ final class GameServer
             12501 => $this->battleStart($conn),
             12502 => $this->battleEnd($p, $conn),
             12001 => $this->bag($p, $conn),
+            10535 => (new Packet(10535))->wByte(0),   // tidak ada sprite tambahan
             12004 => $this->shopList($p, $conn),
             12005 => $this->shopBuy($p, $conn),
             12006 => $this->shopSell($p, $conn),
@@ -307,7 +308,9 @@ final class GameServer
     private function unknown(Packet $p): ?Packet
     {
         echo "  [belum diimplementasi] opcode {$p->type}\n";
-        return null;
+        return in_array($p->type, Unsupported::WAITING, true)
+            ? $this->fail($p->type, 'Fitur ini belum tersedia')
+            : null;
     }
 
     private function fail(int $type, string $msg): Packet

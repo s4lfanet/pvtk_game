@@ -99,6 +99,10 @@ call((new Packet(12006))->wShort(1)->wInt(1)->wShort(30)->wByte(1));
 call((new Packet(12005))->wShort(1)->wInt(3)->wByte(1)->wByte(0));
 file_put_contents(sys_get_temp_dir() . '/pvtk_enter.bin', call((new Packet(2))->wInt($actor))->encode());
 
+$r = call((new Packet(10535))->wInt(0));
+check('sumber daya sprite: kosong', $r->byte() === 0);
+check('fitur belum ada dijawab error', call(new Packet(11028))->byte() === 255);
+
 check('cek http', call(new Packet(5008))->byte() === 0);
 check('reset password diarahkan ke admin', call((new Packet(5009))->wStr('a')->wStr('b'))->byte() === 255);
 check('hapus karakter', call((new Packet(10003))->wInt($actor))->byte() === 0);

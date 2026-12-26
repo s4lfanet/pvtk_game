@@ -8,6 +8,7 @@ require __DIR__ . '/src/Social.php';
 require __DIR__ . '/src/Stats.php';
 require __DIR__ . '/src/Monsters.php';
 require __DIR__ . '/src/Items.php';
+require __DIR__ . '/src/Unsupported.php';
 require __DIR__ . '/src/GameServer.php';
 
 $config = require __DIR__ . '/config.php';
