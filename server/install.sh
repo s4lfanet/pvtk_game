@@ -30,6 +30,7 @@ ExecStart=/usr/bin/php /opt/pvtk/server.php
 Restart=on-failure
 NoNewPrivileges=yes
 ProtectSystem=strict
+PrivateTmp=yes
 ReadWritePaths=/var/lib/pvtk
 
 [Install]
@@ -46,10 +47,11 @@ User=pvtk
 Environment=PVTK_IP=$HOST
 Environment=PVTK_DB=/var/lib/pvtk/pvtk.sqlite
 Environment=PVTK_ADMIN_TLS=1
-ExecStart=/usr/bin/php -d session.save_path=/var/lib/pvtk/sessions -d session.gc_probability=1 -d display_errors=0 -d log_errors=1 -S 127.0.0.1:38090 -t /opt/pvtk/admin /opt/pvtk/admin/index.php
+ExecStart=/usr/bin/php -d session.save_path=/var/lib/pvtk/sessions -d session.gc_probability=1 -d opcache.lockfile_path=/var/lib/pvtk -d display_errors=0 -d log_errors=1 -S 127.0.0.1:38090 -t /opt/pvtk/admin /opt/pvtk/admin/index.php
 Restart=on-failure
 NoNewPrivileges=yes
 ProtectSystem=strict
+PrivateTmp=yes
 ReadWritePaths=/var/lib/pvtk
 
 [Install]
