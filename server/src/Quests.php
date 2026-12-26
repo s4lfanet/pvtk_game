@@ -40,7 +40,7 @@ final class Quests
             'Kamu masih lemas. Cari sumur desa dan minumlah airnya.',
             'Setelah minum beberapa teguk, tenagamu terasa pulih.', 220, 0, null],
         13 => ['Menuju Portal', self::WELL, self::CHIEF, 'Lapor ke Trưởng Thôn, lalu pergi ke portal.',
-            'Kamu sudah kuat. Pamitlah kepada Trưởng Thôn.',
+            'Kamu sudah naik level dan mendapat poin skill. Pelajari skill pada guru di alun-alun, lalu pamitlah kepada Trưởng Thôn.',
             'Pergilah ke portal: temui Hiên Tỷ di barat daya desa.', 210, 0, null],
         7 => ['Menuju Cổng Làng', self::CHIEF, self::CAPTAIN, 'Cari Quân Ca di Cổng Làng.',
             'Cổng Làng sedang diserang. Temui Hiên Tỷ di barat daya, lalu cari Quân Ca.',
@@ -265,7 +265,7 @@ final class Quests
         $out->wByte(1)->wShort(0)->wInt(0)->wInt(0)             // tandai selesai, biaya
             ->wInt(0)->wInt($silver)->wInt($gain)->wByte($up);
         if ($up) {
-            $out->wInt($exp)->wInt(Stats::expMax($level))->wShort(0)->wByte(0);
+            $out->wInt($exp)->wInt(Stats::expMax($level))->wShort($up * Skills::SP_PER_LEVEL)->wByte(0);
         }
         return $out->wInt(0)->wByte(0)                          // magic exp, magic level
             ->wByte(0)->wByte(0)->wByte(0)                      // pet, barang hilang, barang baru

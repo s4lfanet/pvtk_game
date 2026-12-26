@@ -22,11 +22,21 @@ final class Database
         $this->pdo->exec('CREATE TABLE IF NOT EXISTS quests(
             actor_id INTEGER, quest_id INTEGER, done INTEGER DEFAULT 0, kills INTEGER DEFAULT 0,
             PRIMARY KEY(actor_id, quest_id))');
+        $this->pdo->exec('CREATE TABLE IF NOT EXISTS skills(
+            actor_id INTEGER, skill_id INTEGER, level INTEGER, PRIMARY KEY(actor_id, skill_id))');
         $cols = array_column($this->pdo->query('PRAGMA table_info(actors)')->fetchAll(), 'name');
         foreach (['gx' => 13, 'gy' => 11, 'delete_at' => 0, 'exp' => 0, 'money' => 0, 'map' => 1] as $c => $default) {
             if (!in_array($c, $cols, true)) {
                 $this->pdo->exec("ALTER TABLE actors ADD COLUMN $c INTEGER DEFAULT $default");
             }
+        }
+    }
+
+    /** ID karakter bisa dipakai ulang, jadi data milik karakter yang sudah hilang harus ikut dihapus. */
+    public function dropOrphans(): void
+    {
+        foreach (['items', 'quests', 'skills'] as $table) {
+            $this->pdo->exec("DELETE FROM $table WHERE actor_id NOT IN (SELECT id FROM actors)");
         }
     }
 

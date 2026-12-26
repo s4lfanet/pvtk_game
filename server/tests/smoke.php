@@ -124,6 +124,24 @@ $r = $q(14502, 6, 1);
 check('tanda NPC dikirim setelah ambil', $r->byte() === 0 && $r->byte() === 12);
 check('batalkan quest', call((new Packet(14504))->wShort(1))->byte() === 0);
 $desa($rantai, 'desa:');
+
+// --- guru skill (job 3 = Chiến Sĩ) dan penampilan warga ---
+$toko = call((new Packet(14001))->wShort(3));
+file_put_contents(sys_get_temp_dir() . '/pvtk_skill.bin', $toko->encode());
+check('guru skill: 5 skill', $toko->short() === 3 && $toko->byte() === 5);
+check('guru faksi lain menolak', ($r = call((new Packet(14001))->wShort(1)))->short() === 1 && $r->byte() === 255);
+$belajar = static fn(int $id, int $level) => call((new Packet(14002))->wShort(3)->wInt($id)->wByte($level)->wByte(0));
+$uang = static fn() => (int)(new PDO('sqlite:' . (getenv('PVTK_DB') ?: '/tmp/t.sqlite')))->query("SELECT money FROM actors WHERE id=$GLOBALS[actor]")->fetchColumn();
+$sebelum = $uang();
+check('level skill tidak bisa dilompati', $belajar(632, 2)->byte() === 255);
+$r = $belajar(632, 1);
+file_put_contents(sys_get_temp_dir() . '/pvtk_belajar.bin', $r->encode());
+check('belajar Heroic Strike', $r->byte() === 0 && $r->int() === 632 && $r->int() >= 15);
+check('biaya skill dipotong', $uang() === $sebelum - 40);
+check('skill level tinggi ditolak', $belajar(628, 1)->byte() === 255);
+$r = call((new Packet(10520))->wByte(2)->wShort(4006)->wShort(4016)->wByte(0));
+file_put_contents(sys_get_temp_dir() . '/pvtk_sprite.bin', $r->encode());
+check('sprite warga dikirim', $r->byte() === 0);
 check('quest tidak bisa diulang', $q(14502, 6, 1)->byte() === 1);
 file_put_contents(sys_get_temp_dir() . '/pvtk_enter.bin', call((new Packet(2))->wInt($actor))->encode());
 

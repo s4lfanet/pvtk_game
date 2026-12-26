@@ -15,12 +15,14 @@ final class GameServer
     public readonly Social $social;
     private readonly Items $items;
     private readonly Quests $quests;
+    private readonly Skills $skills;
 
     public function __construct(private Database $db, private array $config)
     {
         $this->social = new Social();
         $this->items = new Items($db);
         $this->quests = new Quests($db);
+        $this->skills = new Skills($db);
     }
 
     /** @param array $conn state per koneksi  @return Packet|null balasan */
@@ -48,6 +50,8 @@ final class GameServer
             14501, 14502, 14503, 14504 => $this->quest($p, $conn),
             10506 => $this->jumpMap($p, $conn),
             10518 => $this->autoMove($p, $conn),
+            10520 => Sprites::reply($p),
+            14001, 14002 => $this->skill($p, $conn),
             10535 => (new Packet(10535))->wByte(0),   // tidak ada sprite tambahan
             12004 => $this->shopList($p, $conn),
             12005 => $this->shopBuy($p, $conn),
@@ -84,7 +88,7 @@ final class GameServer
             [$a['map'], $a['gx'], $a['gy']] = [$map, ...World::START];
             $this->db->run('UPDATE actors SET map=?, gx=?, gy=? WHERE id=?', [$map, ...World::START, $a['id']]);
         }
-        World::enter($out, $a, $this->items, $this->quests);
+        World::enter($out, $a, $this->items, $this->quests, $this->skills);
         return $out;
     }
 
@@ -205,7 +209,7 @@ final class GameServer
             $conn['send']($tail((new Packet(12502))->wByte(0)));
             $a = $this->actor($conn);
             $restore = $this->block($a, 2 | 16);
-            World::player($restore, $a);
+            World::player($restore, $a, $this->skills->points((int)$a['id'], (int)$a['level']));
             $this->items->writeBag($restore, $conn['actor']);
             return $restore;
         }
@@ -229,7 +233,7 @@ final class GameServer
 
         $out = (new Packet(12502))->wByte(2)->wInt($money)->wInt($gainExp)->wByte($up);
         if ($up) {
-            $out->wInt($exp)->wInt(Stats::expMax($level))->wShort(0)->wByte(0);
+            $out->wInt($exp)->wInt(Stats::expMax($level))->wShort($up * Skills::SP_PER_LEVEL)->wByte(0);
         }
         $out->wInt(0)->wByte(0)                               // magic exp, magic level
             ->wByte(0)->wByte(0)                              // tas penuh, punya pet
@@ -296,6 +300,17 @@ final class GameServer
             14503 => $this->quests->submit($actor, $p->short(), $p->short()),
             14504 => $this->quests->abandon($actor, $p->short()),
         };
+    }
+
+    private function skill(Packet $p, array $conn): ?Packet
+    {
+        if (!isset($conn['actor'])) {
+            return null;
+        }
+        $a = $this->actor($conn);
+        $shop = $p->short();
+        return $p->type === 14001 ? $this->skills->shop($a, $shop)
+            : $this->skills->learn($a, $shop, $p->int(), $p->byte());
     }
 
     private function autoMove(Packet $p, array $conn): ?Packet
@@ -562,6 +577,7 @@ final class GameServer
         $this->social->leave($conn['id']); // kembali ke layar pilih karakter
         $this->db->run('DELETE FROM items WHERE actor_id IN (SELECT id FROM actors WHERE delete_at>0 AND delete_at<=?)', [time()]);
         $this->db->run('DELETE FROM actors WHERE delete_at>0 AND delete_at<=?', [time()]);
+        $this->db->dropOrphans();
         $rows = $this->db->run('SELECT * FROM actors WHERE account_id=? ORDER BY id LIMIT ' . self::MAX_ACTORS,
             [$conn['account']])->fetchAll();
         $out = (new Packet(10001))->wByte(count($rows));

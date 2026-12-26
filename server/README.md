@@ -41,3 +41,9 @@ Belum: chat negara/tim/aliansi, skill, perlengkapan, party, pembagian poin atrib
 Opcode yang belum ditangani tercatat di `journalctl -u pvtk` sebagai [belum diimplementasi].
 
 Untuk pribadi dan teman dekat. Lalu lintas game tidak terenkripsi: pakai password khusus.
+
+## Guru skill, penampilan warga, dan peta awal
+
+- `src/Skills.php`: guru skill di alun-alun desa (Barat: Chiến Sĩ dan Pháp Sư; Timur: Hiệp Khách dan Tu Chân). Naik level = 20 poin skill. Nama skill dari kamus APK; angka daya, MP, dan biaya buatan sendiri.
+- `src/Sprites.php`: susunan rambut, baju, dan topi tiap warga (opcode 10520). Gambarnya sudah ada di APK.
+- Peta desa dan Điện Đón Khách meniru gaya video TWOL Cina (tebing, air, jembatan); tata letaknya perkiraan karena data peta asli hanya ada di server resmi.
