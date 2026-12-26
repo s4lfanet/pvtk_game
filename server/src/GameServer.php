@@ -77,9 +77,12 @@ final class GameServer
             ->wByte(0)->wInt(0)
             ->wByte(0)->wShort(0)
             ->wByte(0)->wInt(0);
-        if (!World::canWalk((int)$a['map'], (int)$a['gx'], (int)$a['gy'])) {   // posisi lama kini tertutup
-            [$a['map'], $a['gx'], $a['gy']] = [World::VILLAGE, ...World::START];
-            $this->db->run('UPDATE actors SET map=?, gx=?, gy=? WHERE id=?', [World::VILLAGE, ...World::START, $a['id']]);
+        $east = World::isEastern((int)$a['job']);
+        if ($east !== ((int)$a['map'] === World::HALL)                          // peta milik faksi lain
+            || !World::canWalk((int)$a['map'], (int)$a['gx'], (int)$a['gy'])) {  // posisi lama kini tertutup
+            $map = $east ? World::HALL : World::VILLAGE;
+            [$a['map'], $a['gx'], $a['gy']] = [$map, ...World::START];
+            $this->db->run('UPDATE actors SET map=?, gx=?, gy=? WHERE id=?', [$map, ...World::START, $a['id']]);
         }
         World::enter($out, $a, $this->items, $this->quests);
         return $out;

@@ -29,7 +29,7 @@ $ukey = $r->long(); $sid = $r->int();
 check('daftar server', call(new Packet(5007))->byte() === 1);
 check('masuk line', call((new Packet(1))->wLong($ukey)->wInt($sid))->byte() === 0);
 check('karakter kosong', call(new Packet(10001))->byte() === 0);
-$c = (new Packet(10002))->wByte(0)->wByte(0)->wByte(1)->wInt(1)->wInt(2)->wInt(3)->wStr("T$u")->wStr('dev');
+$c = (new Packet(10002))->wByte(0)->wByte(1)->wByte(3)->wInt(1)->wInt(2)->wInt(3)->wStr("T$u")->wStr('dev');
 check('buat karakter', call($c)->byte() === 0);
 check('karakter tersimpan', call(new Packet(10001))->byte() === 1);
 
@@ -105,10 +105,10 @@ $q = static fn(int $t, int $npc, int $id) => $t === 14503
     : call((new Packet($t))->wShort($npc)->wShort($id));
 $offer = call((new Packet(14501))->wShort(6)->wByte(0)->wByte(0));
 file_put_contents(sys_get_temp_dir() . '/pvtk_quest.bin', $offer->encode());
-check('Trưởng Thôn menawarkan 3 quest', $offer->byte() === 3);
+check('Trưởng Thôn menawarkan 4 quest', $offer->byte() === 4);
 check('quest berantai tidak bisa dilompati', $q(14502, 7, 2)->byte() === 1);
 $r = $q(14502, 6, 1);
-check('tanda NPC dikirim setelah ambil', $r->byte() === 0 && $r->byte() === 7
+check('tanda NPC dikirim setelah ambil', $r->byte() === 0 && $r->byte() === 12
     && $r->byte() === 6 && $r->byte() === 0 && $r->byte() === 7 && $r->byte() === 1);
 check('batalkan quest', call((new Packet(14504))->wShort(1))->byte() === 0);
 foreach ([[1, 6, 7], [2, 7, 8], [3, 8, 9], [4, 9, 10], [5, 10, 6]] as [$id, $from, $to]) {
@@ -117,6 +117,8 @@ foreach ([[1, 6, 7], [2, 7, 8], [3, 8, 9], [4, 9, 10], [5, 10, 6]] as [$id, $fro
     check("selesai quest $id", $q(14503, $to, $id)->byte() === 0);
 }
 check('quest tidak bisa diulang', $q(14502, 6, 1)->byte() === 1);
+check('ambil quest 12', $q(14502, 6, 12)->byte() === 0);
+check('selesai quest 12', $q(14503, 13, 12)->byte() === 0);
 check('ambil quest berburu', $q(14502, 6, 6)->byte() === 0);
 check('belum berburu ditolak', $q(14503, 6, 6)->byte() === 1);
 for ($i = 0; $i < 3; $i++) {
@@ -130,7 +132,7 @@ check('selesai quest berburu', $q(14503, 6, 6)->byte() === 0);
 // --- Cổng Làng: portal, auto-track lintas peta, quest lanjutan ---
 check('ambil quest 7', $q(14502, 6, 7)->byte() === 0);
 $r = call((new Packet(10518))->wByte(2)->wShort(7));
-check('auto-track lewat portal', $r->byte() === 0 && $r->byte() === 1 && $r->byte() === 14 && $r->byte() === 31
+check('auto-track lewat portal', $r->byte() === 0 && $r->byte() === 1 && $r->byte() === 4 && $r->byte() === 31
     && $r->short() === 2 && $r->byte() === 14 && $r->byte() === 6 && $r->byte() === 13 && $r->byte() === 23);
 $r = call((new Packet(10506))->wShort(2)->wByte(0)->wByte(0)->wInt(64));
 file_put_contents(sys_get_temp_dir() . '/pvtk_lompat.bin', $r->encode());
@@ -146,6 +148,29 @@ foreach ([[8, 20, 21, 0, 0], [9, 21, 21, 4, 5], [10, 21, 21, 5, 4], [11, 21, 20,
     check("selesai quest $id", $q(14503, $to, $id)->byte() === 0);
 }
 check('pulang ke desa', call((new Packet(10506))->wShort(1)->wByte(0)->wByte(0)->wInt(64))->byte() === 0);
+
+// --- faksi Timur: Swordsman mulai di Điện Đón Khách ---
+check('buat karakter Timur', call((new Packet(10002))->wByte(0)->wByte(0)->wByte(1)->wInt(1)->wInt(2)->wInt(3)->wStr("E$u")->wStr('dev'))->byte() === 0);
+$r = call(new Packet(10001));
+$r->byte();
+$barat = $actor;
+$dbh = new PDO('sqlite:' . (getenv('PVTK_DB') ?: '/tmp/t.sqlite'));
+$actor = (int)$dbh->query("SELECT id FROM actors WHERE name='E$u'")->fetchColumn();
+$w = call((new Packet(2))->wInt($actor));
+file_put_contents(sys_get_temp_dir() . '/pvtk_timur.bin', $w->encode());
+check('karakter Timur masuk dunia', $w->byte() === 0);
+check('peta awal Timur', (int)$dbh->query("SELECT map FROM actors WHERE id=$actor")->fetchColumn() === 3);
+foreach ([[14, 31, 30, 0, 0], [15, 30, 30, 7, 4], [16, 30, 31, 0, 0], [17, 31, 32, 8, 5], [18, 32, 33, 9, 4], [19, 33, 30, 10, 1]] as [$id, $from, $to, $group, $need]) {
+    check("Timur: ambil quest $id", $q(14502, $from, $id)->byte() === 0);
+    for ($i = 0; $group && $i < $need; $i++) {
+        fwrite($s, (new Packet(12501))->encode());
+        usleep(1050000);
+        call((new Packet(12502))->wInt(150)->wInt(100)->wInt(100)->wInt(100)->wShort(1)->wShort($group)->wByte(0)->wByte(0));
+    }
+    check("Timur: selesai quest $id", $q(14503, $to, $id)->byte() === 0);
+}
+$actor = $barat;
+call((new Packet(2))->wInt($actor));
 
 $r = call((new Packet(10535))->wInt(0));
 check('sumber daya sprite: kosong', $r->byte() === 0);

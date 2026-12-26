@@ -2,14 +2,21 @@
 declare(strict_types=1);
 
 /**
- * Rantai quest Làng Diệu Kỳ dan Cổng Làng. Nama tokoh dan urutan diambil dari kamus teks di APK;
+ * Rantai quest faksi Barat (desa, Cổng Làng) dan Timur (Điện Đón Khách). Nama tokoh dan urutan diambil dari kamus teks di APK;
  * urutan persisnya perkiraan, kalimat ditulis ulang, dan hadiah buatan sendiri.
  */
 final class Quests
 {
     // ID NPC di peta (lanjutan setelah monster)
     public const CHIEF = 6, HUNTER = 7, SEAMSTRESS = 8, YOUTH = 9, WELL = 10;
-    public const CAPTAIN = 20, JENNY = 21;
+    public const CAPTAIN = 20, JENNY = 21, DONGHAI = 13;
+    public const ZIYAN = 30, ELDER = 31, NGHIEM = 32, HANTUNG = 33;
+    private const PEOPLE = [self::CHIEF, self::HUNTER, self::SEAMSTRESS, self::YOUTH, self::WELL, self::DONGHAI,
+        self::CAPTAIN, self::JENNY, self::ZIYAN, self::ELDER, self::NGHIEM, self::HANTUNG];
+
+    // quest => quest yang harus selesai lebih dulu (0 = tanpa syarat). 1-13 faksi Barat, 14-19 faksi Timur.
+    private const PREV = [1 => 0, 2 => 1, 3 => 2, 4 => 3, 5 => 4, 12 => 5, 6 => 12, 7 => 6, 8 => 7, 9 => 8, 10 => 9, 11 => 10,
+        14 => 0, 15 => 14, 16 => 15, 17 => 16, 18 => 17, 19 => 18];
 
     // id => [judul, NPC pemberi, NPC tujuan, ringkasan, tawaran, ucapan selesai, exp, silver, [monster, nama, jumlah]|null]
     private const LIST = [
@@ -32,7 +39,7 @@ final class Quests
             'Sebelum pergi lebih jauh, latih dirimu. Kalahkan 3 Kucing Liar di lapangan selatan gerbang, lalu kembali.',
             'Bagus sekali. Kamu sudah siap menghadapi dunia.', 120, 80, [1, 'Kucing Liar', 3]],
         7 => ['Menuju Cổng Làng', self::CHIEF, self::CAPTAIN, 'Cari Quân Ca di Cổng Làng.',
-            'Cổng Làng sedang diserang. Temui Penjaga Gerbang di selatan lapangan, lalu cari Quân Ca.',
+            'Cổng Làng sedang diserang. Temui Hiên Tỷ di barat daya, lalu cari Quân Ca.',
             'Untung kamu datang tepat waktu!', 120, 60, null],
         8 => ['Kabar untuk Trân Ni', self::CAPTAIN, self::JENNY, 'Temui Trân Ni di pos komando.',
             'Trân Ni sedang menyusun pasukan di pos komando sebelah selatan. Laporkan dirimu kepadanya.',
@@ -46,6 +53,28 @@ final class Quests
         11 => ['Mayat Berjalan', self::JENNY, self::CAPTAIN, 'Kalahkan 3 Xác Thối, lapor ke Quân Ca.',
             'Masih ada Xác Thối di ujung selatan. Habisi 3 ekor, lalu kabari Quân Ca.',
             'Cổng Làng sudah aman. Terima kasih, pahlawan!', 700, 300, [6, 'Xác Thối', 3]],
+        12 => ['Barang Titipan', self::CHIEF, self::DONGHAI, 'Ambil barangmu di Đông Hải.',
+            'Barang-barangmu masih disimpan Đông Hải. Pergilah dan ambil kembali.',
+            'Ini barangmu. Kalau mau meninggalkan desa, temui Hiên Tỷ di barat daya.', 50, 30, null],
+        // faksi Timur
+        14 => ['Undangan Thục Sơn', self::ELDER, self::ZIYAN, 'Temui Tử Yên.',
+            'Selamat datang, {1}! Terima kasih sudah datang ke pertemuan para pendekar. Tử Yên akan memandumu.',
+            'Kamu tamu yang dinanti. Ikutlah denganku.', 30, 20, null],
+        15 => ['Panah Mendadak', self::ZIYAN, self::ZIYAN, 'Kalahkan 4 Xạ Thủ Tập Kích.',
+            'Awas! Ada pemanah menyerang kita. Kalahkan 4 Xạ Thủ Tập Kích di jalan selatan.',
+            'Ilmumu tinggi juga. Ini pasti bukan serangan biasa.', 80, 50, [7, 'Xạ Thủ Tập Kích', 4]],
+        16 => ['Lapor Tetua', self::ZIYAN, self::ELDER, 'Laporkan ke Trưởng Lão.',
+            'Orang-orang ini sepertinya pengikut Ma Giáo. Segera laporkan kepada Trưởng Lão.',
+            'Ma Giáo berani menyerang Thục Sơn!', 60, 30, null],
+        17 => ['Bantu Nghiêm Phong', self::ELDER, self::NGHIEM, 'Kalahkan 5 Ma Ác Tăng, temui Nghiêm Phong.',
+            'Nghiêm Phong terkepung di sisi barat. Kalahkan 5 Ma Ác Tăng lalu temui dia.',
+            'Terima kasih sudah datang menolong!', 220, 100, [8, 'Ma Ác Tăng', 5]],
+        18 => ['Bantu Hàn Tùng', self::NGHIEM, self::HANTUNG, 'Kalahkan 4 Giáo Yêu Bao Vây, temui Hàn Tùng.',
+            'Hàn Tùng, murid baru kami, dikepung di sisi timur. Kalahkan 4 Giáo Yêu Bao Vây.',
+            'Aku selamat berkat kamu.', 400, 150, [9, 'Giáo Yêu Bao Vây', 4]],
+        19 => ['Hợi Khởi', self::HANTUNG, self::ZIYAN, 'Kalahkan Hợi Khởi, lapor ke Tử Yên.',
+            'Penyerang ini dipimpin Hợi Khởi di ujung selatan. Kalahkan dia, lalu kabari Tử Yên.',
+            'Luar biasa. Balai ini aman kembali.', 600, 300, [10, 'Hợi Khởi', 1]],
     ];
 
     // tanda di atas kepala NPC
@@ -67,11 +96,17 @@ final class Quests
         return $out;
     }
 
+    private static function ready(array $state, int $id): bool
+    {
+        $prev = self::PREV[$id];
+        return $prev === 0 || !empty($state[$prev]['done']);
+    }
+
     /** @return array<int,int> ID NPC => tanda (0 = tanpa tanda) */
     public function signs(int $actor): array
     {
         $state = $this->state($actor);
-        $signs = array_fill_keys([self::CHIEF, self::HUNTER, self::SEAMSTRESS, self::YOUTH, self::WELL, self::CAPTAIN, self::JENNY], 0);
+        $signs = array_fill_keys(self::PEOPLE, 0);
         $rank = [0 => 0, self::SIGN_DOING => 1, self::SIGN_AVAILABLE => 2, self::SIGN_SUBMIT => 3];
         $mark = static function (int $npc, int $sign) use (&$signs, $rank): void {
             if ($rank[$sign] > $rank[$signs[$npc]]) {
@@ -81,7 +116,7 @@ final class Quests
         foreach (self::LIST as $id => $q) {
             $s = $state[$id] ?? null;
             if ($s === null) {
-                if ($id === 1 || !empty($state[$id - 1]['done'])) {
+                if (self::ready($state, $id)) {
                     $mark($q[1], self::SIGN_AVAILABLE);
                 }
             } elseif (!$s['done']) {
@@ -94,7 +129,8 @@ final class Quests
     /** Karakter baru: tutorial klien aktif sampai quest pertama diambil. */
     public function isNewbie(int $actor): bool
     {
-        return !isset($this->state($actor)[1]);
+        $s = $this->state($actor);
+        return !isset($s[1]) && !isset($s[14]);
     }
 
     public function writeSigns(Packet $p, int $actor): Packet
@@ -123,11 +159,12 @@ final class Quests
         [$name, , $target, $summary, $offer, $done, $exp, $silver, $kill] = self::LIST[$id];
         [$map, $gx, $gy] = Monsters::position($target);
         $b = pack('n', $id) . self::utf($name) . pack('C', 1) . self::utf($summary) . self::utf($offer)
-            . pack('n2C', self::SHOW_GUIDE | ($id === 1 ? self::GUIDE_MISSION : 0), $map, $target) . pack('nC2', $map, $gx, $gy)
+            . pack('n2C', self::SHOW_GUIDE | (self::PREV[$id] === 0 ? self::GUIDE_MISSION : 0), $map, $target) . pack('nC2', $map, $gx, $gy)
             . self::utf($offer) . self::utf($summary) . self::utf($done)
             . pack('Nn2', $exp, 0, $silver) . pack('C2', 0, 0);   // tanpa hadiah barang
-        if ($id > 1) {                                             // syarat terima: quest sebelumnya selesai
-            $b .= pack('C', 1) . self::condition(9, pack('n', $id - 1) . self::utf(self::LIST[$id - 1][0]));
+        $prev = self::PREV[$id];
+        if ($prev) {                                               // syarat terima: quest sebelumnya selesai
+            $b .= pack('C', 1) . self::condition(9, pack('n', $prev) . self::utf(self::LIST[$prev][0]));
         } else {
             $b .= pack('C', 0);
         }
@@ -172,7 +209,7 @@ final class Quests
     {
         $state = $this->state($actor);
         if (!isset(self::LIST[$id]) || self::LIST[$id][1] !== $npc || isset($state[$id])
-            || ($id > 1 && empty($state[$id - 1]['done']))) {
+            || !self::ready($state, $id)) {
             return (new Packet(14502))->wByte(1)->wStr('Quest belum bisa diambil');
         }
         $this->db->run('INSERT INTO quests(actor_id, quest_id) VALUES(?,?)', [$actor, $id]);
@@ -237,7 +274,7 @@ final class Quests
                 }
             }
         }
-        if (!$goal && in_array($npc, [self::CHIEF, self::HUNTER, self::SEAMSTRESS, self::YOUTH, self::WELL, self::CAPTAIN, self::JENNY], true)) {
+        if (!$goal && in_array($npc, self::PEOPLE, true)) {
             $goal = Monsters::position($npc);
         }
         $hop = $goal && $goal[0] !== $from ? Monsters::portal($from, $goal[0]) : null;

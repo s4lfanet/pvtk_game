@@ -31,11 +31,12 @@ Menang: EXP + uang, level naik (HP/MP ikut naik). Kalah: HP/MP dipulihkan. HP/MP
 Atribut awal per kelas (Swordsman, Taoist, Warrior, Mage). Angka monster, EXP, dan atribut buatan sendiri.
 Battle dihitung di HP, server hanya cek dasar, jadi bisa dicurangi: hanya untuk teman yang dipercaya.
 
-Peta: Làng Diệu Kỳ (desa awal) dan Cổng Làng, dihubungkan NPC Penjaga Gerbang (ujung selatan desa).
-Quest: 6 quest desa lalu 5 quest Cổng Làng (Quân Ca, Trân Ni, monster Lv4-8). Tombol Auto-Track jalan, juga lintas peta.
+Peta awal tergantung faksi (seperti aslinya, Timur dan Barat berbeda):
+Swordsman/Taoist mulai di Điện Đón Khách (6 quest); Warrior/Mage mulai di Làng Diệu Kỳ (7 quest),
+lalu lewat NPC Hiên Tỷ (barat daya desa) ke Cổng Làng (5 quest). Tombol Auto-Track jalan.
 NPC toko menjual ramuan HP kecil/besar dan MP. Karakter baru mulai dengan 50 silver.
 
-Peta, cerita quest, dan angka monster buatan sendiri (nama NPC mengikuti teks di APK).
+Tata peta, urutan persis quest, kalimat, dan angka monster buatan sendiri (nama NPC dan peta mengikuti teks di APK).
 Belum: chat negara/tim/aliansi, skill, perlengkapan, party, pembagian poin atribut.
 Opcode yang belum ditangani tercatat di `journalctl -u pvtk` sebagai [belum diimplementasi].
 

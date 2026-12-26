@@ -6,10 +6,11 @@ final class World
 {
     public const VILLAGE = 1;
     public const GATE = 2;
+    public const HALL = 3;                  // peta awal faksi Timur (Swordsman, Taoist)
     public const WIDTH = 28;                // tile @24px, sama untuk semua peta
     public const HEIGHT = 35;
     public const START = [13, 11];          // posisi awal di desa
-    public const NAMES = [self::VILLAGE => 'Làng Diệu Kỳ', self::GATE => 'Cổng Làng'];
+    public const NAMES = [self::VILLAGE => 'Làng Diệu Kỳ', self::GATE => 'Cổng Làng', self::HALL => 'Điện Đón Khách'];
     private const FENCE_ROW = 21;           // pagar pemisah desa dan lapangan
 
     // Indeks => ID gambar di /map/1.pd (ada di dalam APK)
@@ -28,15 +29,22 @@ final class World
             [23, 21, 24, 2], [267, 7, 27, 2], [1105, 6, 24, 3], [72, 9, 30, 1],
             [3, 5, 8, 2], [4, 22, 9, 2], [3, 24, 17, 2], [4, 4, 17, 2], [87, 9, 13, 2], [268, 20, 14, 3],
         ],
+        self::HALL => [
+            [890, 14, 5, 0], [890, 14, 20, 0], [73, 8, 9, 1], [73, 19, 9, 1], [73, 8, 14, 1], [73, 19, 14, 1],
+            [19, 10, 7, 1], [19, 18, 7, 1], [23, 5, 12, 2], [267, 23, 12, 2], [72, 7, 7, 1], [72, 21, 7, 1],
+            [87, 4, 20, 2], [268, 23, 21, 3], [3, 4, 32, 2], [4, 23, 32, 2],
+        ],
     ];
     private const FLOWERS = [
         self::VILLAGE => [[332, 10, 9], [334, 18, 9], [85, 11, 14], [332, 17, 15], [334, 5, 17], [85, 23, 4], [332, 7, 25], [85, 20, 29]],
         self::GATE => [[85, 6, 12], [85, 22, 19], [334, 10, 7], [85, 15, 18]],
+        self::HALL => [[332, 9, 17], [332, 18, 17], [334, 6, 24], [334, 21, 24], [85, 10, 27], [85, 17, 27]],
     ];
     // [ID, x tengah, baris bawah]; gambar separuh: kiri + cermin
     private const HUTS = [
         self::VILLAGE => [[705, 5, 7], [804, 22, 7], [705, 5, 17], [804, 11, 19]],
         self::GATE => [[804, 8, 22], [804, 22, 22], [804, 22, 33]],
+        self::HALL => [[705, 6, 5], [705, 22, 5]],
     ];
 
     /** @return array{0: list<array{int,int,int,int}>, 1: array<int,bool>} objek [img,x,y,transform] dan tile terhalang */
@@ -93,6 +101,12 @@ final class World
         return [$objects, $blocked];
     }
 
+    /** Faksi Timur (job 1 Swordsman, 2 Taoist) mulai di Điện Đón Khách; lainnya di desa. */
+    public static function isEastern(int $job): bool
+    {
+        return $job === 1 || $job === 2;
+    }
+
     public static function canWalk(int $map, int $x, int $y): bool
     {
         return isset(self::NAMES[$map]) && $x >= 0 && $y >= 0 && $x < self::WIDTH && $y < self::HEIGHT
@@ -101,6 +115,11 @@ final class World
 
     private static function isPath(int $map, int $x, int $y): bool
     {
+        if ($map === self::HALL) {
+            return ($x >= 12 && $x <= 15 && $y >= 3)         // jalan utama
+                || ($y >= 8 && $y <= 15 && $x >= 7 && $x <= 20)  // pelataran
+                || (($y === 23 || $y === 24) && $x >= 4 && $x <= 23);
+        }
         if ($map === self::GATE) {
             return ($x >= 12 && $x <= 15) || ($y >= 23 && $y <= 30 && $x >= 10 && $x <= 19);
         }

@@ -25,7 +25,7 @@ function player(string $u): array
     send($s, (new Packet(5002))->wStr($u)->wStr('rahasia1'));
     $r = recv($s, 5002); $r->byte();
     send($s, (new Packet(1))->wLong($r->long())->wInt($r->int())); recv($s, 1);
-    send($s, (new Packet(10002))->wByte(0)->wByte(0)->wByte(1)->wInt(1)->wInt(2)->wInt(3)->wStr("N$u")->wStr('dev'));
+    send($s, (new Packet(10002))->wByte(0)->wByte(1)->wByte(3)->wInt(1)->wInt(2)->wInt(3)->wStr("N$u")->wStr('dev'));
     $c = recv($s, 10002); $c->byte(); $id = $c->int();
     send($s, (new Packet(2))->wInt($id)); recv($s, 2);
     send($s, (new Packet(10503))->wShort(1)->wByte(0)->wInt(15360)->wByte(0)->wByte(0)); recv($s, 10503);
