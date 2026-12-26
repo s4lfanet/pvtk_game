@@ -14,6 +14,10 @@ const GUIDE_MISSION: i64 = 8192;
 struct Progress { done: bool, kills: [i64; 3] }
 type State = IndexMap<i64, Progress>;
 
+/// Quest pertama: Barat di Desa (1), Timur di Shushan (14).
+fn first_quest(east: bool) -> i64 {
+    if east { 14 } else { 1 }
+}
 fn open_to(q: &Quest, east: bool) -> bool {
     q.faction != if east { 1 } else { 2 }
 }
@@ -64,7 +68,7 @@ impl Core<'_> {
     }
     /// Karakter baru: tutorial klien aktif sampai quest pertama diambil.
     pub fn is_newbie(self, a: &Actor) -> Result<bool> {
-        Ok(!self.quest_state(a)?.contains_key(&1))
+        Ok(!self.quest_state(a)?.contains_key(&first_quest(a.east())))
     }
     pub fn write_signs(self, p: &mut Out, a: &Actor) -> Result<()> {
         let signs = self.signs(a)?;
@@ -79,7 +83,7 @@ impl Core<'_> {
     fn quest_bytes(self, id: i64, q: &Quest, a: &Actor, kills: [i64; 3]) -> Vec<u8> {
         let (map, x, y) = self.data.npc.get(&q.target).map_or((1, 0, 0), |n| (n.map, n.x, n.y));
         let mut b = Out::default();
-        b.s(id).utf(&q.title).b(1).utf(&q.summary).utf(&q.offer).s(SHOW_GUIDE | if id == 1 { GUIDE_MISSION } else { 0 }).s(map).b(q.target).s(map).b(x).b(y)
+        b.s(id).utf(&q.title).b(1).utf(&q.summary).utf(&q.offer).s(SHOW_GUIDE | if id == first_quest(a.east()) { GUIDE_MISSION } else { 0 }).s(map).b(q.target).s(map).b(x).b(y)
             .utf(&q.offer).utf(&q.summary).utf(&q.done).i(self.data.high_exp(q.exp, a.level)).s(0).s(q.silver);
         let gifts = self.quest_gifts(q, a.job); // hadiah barang; tidak ada barang pilihan
         b.b(gifts.len() as i64);
