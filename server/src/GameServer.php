@@ -134,10 +134,10 @@ final class GameServer
                 World::isEastern((int)$a['job'])));
         }
         if ($flag & 2048) {
-            Monsters::writeGroups($out);
+            Monsters::writeGroups($out, (int)$a['map']);
         }
         if ($flag & 4096) {
-            Monsters::writeTypes($out);
+            Monsters::writeTypes($out, (int)$a['map']);
         }
     }
 

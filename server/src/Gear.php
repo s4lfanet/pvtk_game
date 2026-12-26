@@ -8,11 +8,12 @@ declare(strict_types=1);
 final class Gear
 {
     public const HEAD = 0, CHEST = 1, LEGS = 2, SHOULDER = 3, BELT = 4, BOOTS = 6, GLOVES = 7, RING = 9, MOUNT = 11,
-        SWORD = 13, GREATSWORD = 14, BLADE = 15, GREATBLADE = 16, STAFF = 19, SPEAR = 20, BOW = 23;
+        SWORD = 13, GREATSWORD = 14, BLADE = 15, GREATBLADE = 16, STAFF = 19, SPEAR = 20, LIGHT_CROSSBOW = 21, CROSSBOW = 22, BOW = 23, CLOAK = 5, CHARM = 10;
     public const TYPES = [self::HEAD => 'Topi', self::CHEST => 'Baju', self::LEGS => 'Celana', self::SHOULDER => 'Pelindung bahu', self::BELT => 'Sabuk',
         self::BOOTS => 'Sepatu', self::GLOVES => 'Sarung tangan', self::RING => 'Cincin', self::MOUNT => 'Tunggangan', self::SWORD => 'Pedang satu tangan',
         self::GREATSWORD => 'Pedang dua tangan', self::BLADE => 'Golok satu tangan', self::GREATBLADE => 'Golok dua tangan', self::STAFF => 'Tongkat',
-        self::SPEAR => 'Tombak', self::BOW => 'Busur'];
+        self::SPEAR => 'Tombak', self::LIGHT_CROSSBOW => 'Panah silang ringan', self::CROSSBOW => 'Panah silang berat', self::BOW => 'Busur',
+        self::CLOAK => 'Jubah punggung', self::CHARM => 'Jimat'];
     public const CLASSES = ['Semua', 'Swordsman', 'Taoist', 'Warrior', 'Mage', 'Taoist dan Mage'];
     public const POWERS = [0 => 'Tidak ada', 1 => 'STR', 3 => 'CON', 5 => 'AGI', 7 => 'INT', 9 => 'WIS', 11 => 'HP maksimum', 13 => 'MP maksimum',
         57 => 'Kritis', 67 => 'Tangkis', 70 => 'Perisai mana', 111 => 'Kecepatan jalan'];
@@ -22,12 +23,12 @@ final class Gear
         POWER1 = 12, VALUE1 = 13, POWER2 = 14, VALUE2 = 15, LOOK = 16, ICON = 17;
     private const LEFT = 8, RIGHT = 10;                       // tempat senjata
     // jenis => tempat di badan (PlayerBag.getEquipPosByType)
-    private const PLACES = [0 => [7], 1 => [5], 2 => [12], 3 => [13], 4 => [11], 6 => [9], 7 => [6], 9 => [2, 16], 11 => [15]];
+    private const PLACES = [0 => [7], 1 => [5], 2 => [12], 3 => [13], 4 => [11], 5 => [4], 10 => [14], 6 => [9], 7 => [6], 9 => [2, 16], 11 => [15]];
     private const TWO_HANDS = [14, 16, 18, 19, 20, 22, 23];
-    private const ATTACK = [13 => 2, 14 => 0, 15 => 0, 16 => 0, 19 => 4, 20 => 2, 23 => 3];   // tebas, tusuk, sihir, panah
-    private const HIT = [13 => 120, 14 => 110, 15 => 120, 16 => 110, 19 => 110, 20 => 110, 23 => 115];
+    private const ATTACK = [13 => 2, 14 => 0, 15 => 0, 16 => 0, 19 => 4, 20 => 2, 21 => 3, 22 => 3, 23 => 3];   // tebas, tusuk, sihir, panah
+    private const HIT = [13 => 120, 14 => 110, 15 => 120, 16 => 110, 19 => 110, 20 => 110, 21 => 120, 22 => 110, 23 => 115];
     // pengali serangan terhadap senjata satu tangan; golok dan pedang dua tangan dari kartu asli, lainnya perkiraan
-    private const FORCE = [13 => [1, 1], 14 => [2.95, 1.82], 15 => [1, 1], 16 => [2.95, 1.82], 19 => [2.2, 1.6], 20 => [2.4, 1.7], 23 => [2.0, 1.5]];
+    private const FORCE = [13 => [1, 1], 14 => [2.95, 1.82], 15 => [1, 1], 16 => [2.95, 1.82], 19 => [2.2, 1.6], 20 => [2.4, 1.7], 21 => [1.1, 1.1], 22 => [2.6, 1.7], 23 => [2.0, 1.5]];
     // job => [tebas, tusuk, sihir per level, bonus1, per level, bonus2, per level, ikon baju]
     private const PROFILES = [
         1 => [5.33, 6.4, 5.0, 11, 4.0, 13, 2.87], 2 => [3.3, 3.3, 7.55, 70, 2.75, 13, 2.75],
@@ -109,21 +110,32 @@ final class Gear
             $look = [0 => $helm, 1 => $chest, 2 => $chest + 1000, 3 => $shoulder, 4 => 0, 6 => 0, 7 => 0];
             foreach ($pieces as [$id, $type, $name]) {
                 $icon = [0 => 21, 1 => 23, 2 => 10, 3 => 2, 4 => 13, 6 => 9, 7 => 1][$type];
-                $out[$id] = [$name, $type, $level, $grade, $job, self::cost($type, $level, $grade), 1, 0, 0,
-                    ...self::armor($type, $level, $grade, $job), $look[$type], $icon];
+                $out[$id] = self::piece($name, $type, $level, $grade, $job, $look[$type], $icon);
             }
         }
         foreach (self::WEAPONS as [$id, $name, $type, $level, $grade, $job, $look, $icon]) {
-            $rate = self::GRADE_RATE[$grade];
-            [$low, $high] = self::FORCE[$type];
-            $out[$id] = [$name, $type, $level, $grade, $job, self::cost($type, $level, $grade), (int)($grade < 3),
-                (int)round((7 + 1.85 * $level) * $low * $rate), (int)round((26 + 6.5 * $level) * $high * $rate), 0, 0, 0, 0, 0, 0, 0, $look, $icon];
+            $out[$id] = self::weapon($name, $type, $level, $grade, $job, $look, $icon);
         }
         foreach (self::CARDS as [$id, $name, $type, $level, $grade, $job, $atk, $def, $p1, $v1, $p2, $v2, $look, $icon]) {
             $out[$id] = [$name, $type, $level, $grade, $job, self::cost($type, $level, $grade), (int)($grade < 3), ...$atk, ...$def, $p1, $v1, $p2, $v2, $look, $icon];
         }
         ksort($out);
         return $out;
+    }
+
+    /** Baris senjata dengan angka dari pola kartu asli. Kualitas epik ke atas hanya dari jatuhan. */
+    public static function weapon(string $name, int $type, int $level, int $grade, int $job, int $look, int $icon): array
+    {
+        $rate = self::GRADE_RATE[$grade];
+        [$low, $high] = self::FORCE[$type];
+        return [$name, $type, $level, $grade, $job, self::cost($type, $level, $grade), (int)($grade < 3),
+            (int)round((7 + 1.85 * $level) * $low * $rate), (int)round((26 + 6.5 * $level) * $high * $rate), 0, 0, 0, 0, 0, 0, 0, $look, $icon];
+    }
+
+    /** Baris bagian zirah dengan angka dari pola kartu asli. */
+    public static function piece(string $name, int $type, int $level, int $grade, int $job, int $look, int $icon): array
+    {
+        return [$name, $type, $level, $grade, $job, self::cost($type, $level, $grade), (int)($grade < 4), 0, 0, ...self::armor($type, $level, $grade, $job), $look, $icon];
     }
 
     private static function cost(int $type, int $level, int $grade): int
@@ -314,8 +326,10 @@ final class Gear
         $i2 |= ($s & 255) << 6 | $c << 14;
         [$s, $c] = $style(self::RIGHT, 8000, 4);
         $i2 |= ($s & 255) << 16 | $c << 24;
+        [$s, $c] = $style(4, 5000, 4);
+        $i3 = ($s & 15) | $c << 4 | ($s >> 4 & 1) << 28;
         [$s, $c] = $style(5, 6000, 8);
-        $i3 = ($s & 63) << 6 | $c << 12;
+        $i3 |= ($s & 63) << 6 | $c << 12;
         [$s, $c] = $style(12, 7000, 8);
         $i3 |= ($s & 63) << 14 | $c << 20;
         [$s, $c] = $style(15, 14000, 4);

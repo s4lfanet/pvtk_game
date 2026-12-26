@@ -105,15 +105,6 @@ final class Monsters
             [45, 9, 24], [46, 18, 24], [47, 13, 26], [48, 9, 29], [48, 18, 29], [49, 13, 31], [50, 3, 12], [50, 24, 13], [50, 4, 30], [50, 24, 30]],
     ];
 
-    // Dungeon: nama, level, jatah harian, bonus EXP %, peta yang dipakai sebagai bentuk, aktif, [grup, x, y]
-    public const DUNGEONS = [
-        100 => ['精灵之森 Hutan Peri', 15, 1, 0, World::FOREST, 1,
-            [[60, 7, 11], [61, 19, 13], [60, 15, 18], [61, 8, 23], [60, 17, 25], [62, 13, 30]]],
-        101 => ['汉王古墓 Makam Raja Han', 20, 1, 0, World::SQUARE, 1,
-            [[63, 9, 11], [64, 18, 11], [63, 13, 16], [64, 9, 24], [63, 18, 24], [65, 13, 30]]],
-        102 => ['月牙山 Gunung Sabit', 25, 1, 0, World::HALL, 1,
-            [[66, 7, 22], [67, 20, 22], [66, 12, 18], [67, 8, 29], [66, 19, 29], [68, 14, 31]]],
-    ];
     private const GUARD = 18, EXIT = 60;             // Penjaga Kota (menu dungeon) dan penjaga pintu keluar dungeon
 
     // Warga: id => [peta, nama, gx, gy, tipe (0 quest, 2 toko, 3 portal, 7 guru skill), ucapan]. ID unik di semua peta.
@@ -128,6 +119,7 @@ final class Monsters
         19 => [World::VILLAGE, '铁匠 Pandai Besi', 22, 15, 2, 'Senjata tajam dan serigala jinak, semuanya ada.'],
         25 => [World::VILLAGE, '裁缝 Penjahit', 6, 14, 2, 'Baju zirah, jubah, dan cincin.'],
         26 => [World::VILLAGE, '宠物商人 Pedagang Pet', 9, 27, 2, 'Telur, tiket, dan batu untuk peliharaanmu.'],
+        28 => [World::VILLAGE, '佣兵团长 Kapten Tentara Bayaran', 10, 17, 0, 'Upahnya besar, bahayanya juga. Datanglah mulai level 14.'],
         27 => [World::VILLAGE, '宠物导师 Pelatih Pet', 12, 27, 7, 'Pet yang terlatih lebih setia.'],
         12 => [World::VILLAGE, '轩姐 Xuan Jie', 4, 31, 3, 'Mau meninggalkan desa? Aku bisa mengantarmu.'],
         13 => [World::VILLAGE, '东海 Donghai', 15, 15, 0, 'Akulah Donghai yang tersohor!'],
@@ -229,7 +221,7 @@ final class Monsters
             if ($map === $to) {
                 return $hops;
             }
-            foreach (array_keys(World::NAMES) as $next) {
+            foreach ([...array_keys(World::NAMES), ...array_keys(array_filter(Data::$dungeon, static fn($d) => $d[5]))] as $next) {
                 if (!isset($seen[$next]) && ($hop = self::portal($map, $next, $east))) {
                     $seen[$next] = true;
                     $queue[] = [$next, [...$hops, $hop]];
@@ -285,10 +277,17 @@ final class Monsters
         return gzencode($b);
     }
 
-    public static function writeGroups(Packet $p): void
+    /** @return array<int,array> kelompok yang ada di peta; klien hanya sanggup menerima 127 sekali kirim */
+    private static function groupsAt(int $map): array
     {
-        $p->wByte(count(Data::$group));
-        foreach (Data::$group as $id => [$type, $count, $helper]) {
+        return array_intersect_key(Data::$group, array_flip(array_column(Data::spawns($map), 0)));
+    }
+
+    public static function writeGroups(Packet $p, int $map): void
+    {
+        $groups = self::groupsAt($map);
+        $p->wByte(count($groups));
+        foreach ($groups as $id => [$type, $count, $helper]) {
             $positions = self::POSITIONS[$count];
             $p->wShort($id)->wByte(0)->wShort(0)->wByte($helper ? 2 : 0);   // tipe, grup lanjutan, flag (2 = ada NPC)
             for ($pos = 0; $pos < 10; $pos++) {
@@ -300,10 +299,10 @@ final class Monsters
         }
     }
 
-    public static function writeTypes(Packet $p): void
+    public static function writeTypes(Packet $p, int $map): void
     {
         $all = self::FIGHTERS;
-        foreach (Data::$monster as $id => $t) {
+        foreach (array_intersect_key(Data::$monster, array_flip(array_column(self::groupsAt($map), 0))) as $id => $t) {
             $t[1] = self::HUMANS[-$t[1]] ?? $t[1] + 100;              // 600-an = versi battle dari sprite 500-an
             $all[$id] = $t;
         }

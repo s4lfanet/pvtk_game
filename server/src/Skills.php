@@ -113,7 +113,7 @@ final class Skills
         if ($active) {
             [$kind, $area, $mp, $anime] = $active;
             $melee = $kind === self::SLASH || $kind === self::PIERCE;
-            $p->wByte($kind)->wByte($area)->wByte(0)->wByte(0)    // tanpa ronde dan pukulan tambahan
+            $p->wByte($kind)->wByte($area)->wByte($active[4] ?? 0)->wByte(0)    // lama (ronde), pukulan tambahan
                 ->wShort($mp + 2 * ($level - 1))->wShort(0)
                 ->wByte($melee ? 0 : 1)->wShort($anime)->wShort(0) // gaya, efek di sasaran
                 ->wByte($melee ? 1 : 0)                           // 1 = maju ke depan sasaran

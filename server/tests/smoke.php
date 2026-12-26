@@ -72,7 +72,7 @@ check('HP dipulihkan setelah kalah', $type === 10503 && $h->byte() === 0);
 
 $shop = call((new Packet(12004))->wShort(1));
 file_put_contents(sys_get_temp_dir() . '/pvtk_toko.bin', $shop->encode());
-check('daftar toko', $shop->byte() === 0 && $shop->byte() === 3);
+check('daftar toko', $shop->byte() === 0 && $shop->byte() === 9);
 // uang: 50 awal + 5 menang x 5 = 75 silver
 check('beli ditolak bila kurang', call((new Packet(12005))->wShort(1)->wInt(2)->wByte(9)->wByte(0))->byte() === 255);
 $r = call((new Packet(12005))->wShort(1)->wInt(1)->wByte(3)->wByte(0));
@@ -121,14 +121,14 @@ file_put_contents(sys_get_temp_dir() . '/pvtk_quest.bin', $offer->encode());
 check('Trưởng Thôn menawarkan 2 quest', $offer->byte() === 2);
 check('quest berantai tidak bisa dilompati', $q(14502, 7, 2)->byte() === 1);
 $r = $q(14502, 6, 1);
-check('tanda NPC dikirim setelah ambil', $r->byte() === 0 && $r->byte() === 16);
+check('tanda NPC dikirim setelah ambil', $r->byte() === 0 && $r->byte() === 17);
 check('batalkan quest', call((new Packet(14504))->wShort(1))->byte() === 0);
 $desa($rantai, 'desa:');
 
 // --- guru skill (job 3 = Chiến Sĩ) dan penampilan warga ---
 $toko = call((new Packet(14001))->wShort(3));
 file_put_contents(sys_get_temp_dir() . '/pvtk_skill.bin', $toko->encode());
-check('guru skill: 5 skill', $toko->short() === 3 && $toko->byte() === 5);
+check('guru skill: 22 skill', $toko->short() === 3 && $toko->byte() === 22);
 check('guru faksi lain menolak', ($r = call((new Packet(14001))->wShort(1)))->short() === 1 && $r->byte() === 255);
 $belajar = static fn(int $id, int $level) => call((new Packet(14002))->wShort(3)->wInt($id)->wByte($level)->wByte(0));
 $uang = static fn() => (int)(new PDO('sqlite:' . (getenv('PVTK_DB') ?: '/tmp/t.sqlite')))->query("SELECT money FROM actors WHERE id=$GLOBALS[actor]")->fetchColumn();
@@ -296,7 +296,7 @@ check('setuju bakat baru', call((new Packet(12022))->wByte((int)$aktif()['id'] %
 check('persetujuan tidak bisa diulang', call((new Packet(12022))->wByte((int)$aktif()['id'] % 100)->wByte(1))->byte() === 255);
 $r = call((new Packet(14001))->wShort(2100));
 file_put_contents(sys_get_temp_dir() . '/pvtk_pelatih.bin', $r->encode());
-check('pelatih pet', $r->short() === 2100 && $r->byte() === 9);
+check('pelatih pet', $r->short() === 2100 && $r->byte() === 10);
 $latih = static fn(int $id, int $level) => call((new Packet(14002))->wShort(2100)->wInt($id)->wByte($level)->wByte(0));
 check('latih CON dan HP', $latih(5402, 1)->byte() === 0 && $latih(5402, 2)->byte() === 0 && $latih(5405, 1)->byte() === 0);
 check('skill khas tidak bisa dilatih', $latih(5000, 2)->byte() === 255);
@@ -328,6 +328,27 @@ check('selesai quest 24', $q(14503, 21, 24)->byte() === 0);
 check('ambil quest 25', $q(14502, 21, 25)->byte() === 0);
 $menang(33, 4); $menang(34, 4); $menang(35, 2);
 check('selesai quest 25', $q(14503, 21, 25)->byte() === 0);
+// --- paket lanjutan: Kapten Tentara Bayaran, dungeon, dan quest tanpa faksi ---
+$tawar = static function (int $npc): int { $r = call((new Packet(14501))->wShort($npc)->wByte(0)->wByte(0)); return $r->byte(); };
+$db->exec("UPDATE actors SET level=10 WHERE id=$actor");
+check('kapten belum menawarkan quest di Lv 10', $tawar(28) === 0 && $q(14502, 28, 170)->byte() === 1);
+$db->exec("UPDATE actors SET level=30 WHERE id=$actor");
+check('kapten menawarkan awal tiap rangkaian', $tawar(28) === 5);
+check('ambil quest bandit', $q(14502, 28, 170)->byte() === 0);
+$lompat(1);
+check('rute quest ke dungeon', $rute(170) === [1, 100]);
+$r = $lompat(100);
+check('masuk Hutan Peri', $r->byte() === 0);
+$d = call((new Packet(10503))->wShort(1)->wByte(0)->wInt(15360)->wByte(0)->wByte(0));
+file_put_contents(sys_get_temp_dir() . '/pvtk_dungeon.bin', $d->encode());
+$menang(81, 5); $menang(80, 5);
+$lompat(1);
+check('selesai quest bandit', $q(14503, 28, 170)->byte() === 0);
+check('sambungan quest Barat (150)', $q(14502, 21, 150)->byte() === 0);
+$r = call((new Packet(14001))->wShort(3));
+file_put_contents(sys_get_temp_dir() . '/pvtk_skill.bin', $r->encode());
+check('guru Warrior: 22 skill', $r->short() === 3 && $r->byte() === 22);
+$lompat(2);
 $w = call((new Packet(2))->wInt($actor));
 file_put_contents(sys_get_temp_dir() . '/pvtk_enter.bin', $w->encode());
 $d = call((new Packet(10503))->wShort(1)->wByte(0)->wInt(15360)->wByte(0)->wByte(0));

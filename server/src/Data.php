@@ -17,7 +17,7 @@ final class Data
     public static array $group = [];     // id => [monster, jumlah, pembantu]
     public static array $spawn = [];     // peta => [[grup, x, y], ...]
     public static array $npc = [];       // id => [peta, nama, x, y, tipe, ucapan]
-    public static array $quest = [];     // id => [judul .. silver, buruan[], hadiah barang, syarat, faksi (0 semua, 1 Barat, 2 Timur), perlengkapan[]]
+    public static array $quest = [];     // id => [judul .. silver, buruan[], hadiah barang, syarat, faksi (0 semua, 1 Barat, 2 Timur), perlengkapan[], level minimum]
     public static array $skill = [];     // id => [nama, info, level, efek, nilai, tambahan, [jenis, sasaran, MP, animasi]|null, job]
     public static array $dungeon = [];   // peta => [nama, level, jatah harian, bonus EXP %, tema peta, aktif, [[grup, x, y], ...]]
     public static array $pet = [];       // jenis pet; lihat Pets::SPECIES
@@ -25,7 +25,7 @@ final class Data
     public static array $settings = [];
 
     private const SETTINGS = ['exp' => '100', 'silver' => '100', 'notice' => '', 'register' => '', 'version' => '0'];
-    private const ADDED = ['monster' => [8 => 0, 9 => 0], 'quest' => [12 => []]];   // kolom yang ditambahkan belakangan
+    private const ADDED = ['monster' => [8 => 0, 9 => 0], 'quest' => [12 => [], 13 => 1], 'petskill' => [8 => 0]];   // kolom yang ditambahkan belakangan
     private static float $checked = 0.0;
 
     /** @return array<string,array> isi bawaan */
@@ -44,7 +44,7 @@ final class Data
         foreach (Quests::LIST as $id => $q) {
             $hunt = $q[8] ?? [];
             $quest[$id] = [...array_slice($q, 0, 8), $hunt && !is_array($hunt[0]) ? [$hunt] : $hunt, $q[9] ?? 0, Quests::PREV[$id],
-                in_array($id, Quests::WEST, true) ? 1 : (in_array($id, Quests::EAST, true) ? 2 : 0), Quests::GEAR[$id] ?? []];
+                in_array($id, Quests::WEST, true) ? 1 : (in_array($id, Quests::EAST, true) ? 2 : 0), Quests::GEAR[$id] ?? [], 1];
         }
         $skill = [];
         foreach (Skills::SHOPS as $job => $list) {
@@ -52,8 +52,8 @@ final class Data
                 $skill[$id] = [...$s, $job];
             }
         }
-        return ['item' => $item, 'equip' => Gear::defaults(), 'monster' => array_combine(array_keys(Monsters::TYPES), $monster), 'group' => $group,
-            'spawn' => Monsters::SPAWNS, 'npc' => Monsters::PEOPLE, 'quest' => $quest, 'skill' => $skill, 'dungeon' => Monsters::DUNGEONS, 'pet' => Pets::SPECIES, 'petskill' => Pets::SKILLS];
+        return Library::extend(['item' => $item, 'equip' => Gear::defaults(), 'monster' => array_combine(array_keys(Monsters::TYPES), $monster), 'group' => $group,
+            'spawn' => Monsters::SPAWNS, 'npc' => Monsters::PEOPLE, 'quest' => $quest, 'skill' => $skill, 'dungeon' => [], 'pet' => Pets::SPECIES, 'petskill' => Pets::SKILLS]);
     }
 
     public static function load(Database $db): void
@@ -119,9 +119,6 @@ final class Data
     /** Periksa seluruh data yang sedang dimuat. @return string|null pesan kesalahan pertama */
     public static function problem(Database $db): ?string
     {
-        if (count(self::$monster) > 110 || count(self::$group) > 120) {
-            return 'Terlalu banyak monster (maksimum 110) atau kelompok (maksimum 120).';
-        }
         foreach (self::$item as $id => $i) {
             if ($i[4] === Items::PET_EGG && !Pets::exists($i[5])) {
                 return "Barang $id: untuk telur, kolom nilai harus berisi nomor jenis pet yang ada.";
@@ -156,8 +153,12 @@ final class Data
                 return "Perlengkapan $id: harga harus lebih dari 0 kalau dijual.";
             }
         }
-        if (max(0, ...array_count_values(array_column(self::$goods, 8))) > 120) {
-            return 'Terlalu banyak barang di satu toko (maksimum 120).';
+        foreach ([1, 2, 3, 4] as $job) {
+            foreach ([Items::SHOP_ID, Gear::WEAPON_SHOP, Gear::ARMOR_SHOP, Items::PET_SHOP] as $shop) {
+                if (count(Items::sold($shop, $job)) > 120) {
+                    return 'Terlalu banyak barang di satu toko (maksimum 120 untuk tiap kelas).';
+                }
+            }
         }
         foreach (self::$monster as $id => $m) {
             if ($m[8] > 0 && !isset(self::$goods[$m[8]])) {

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /** Panel admin PVTK. Dijalankan hanya di 127.0.0.1 (php -S); HTTPS ditangani socat. Lihat install.sh. */
-foreach (['Packet', 'Database', 'World', 'Stats', 'Data', 'Monsters', 'Pets', 'Gear', 'Items', 'Quests', 'Sprites', 'Skills'] as $file) {
+foreach (['Packet', 'Database', 'World', 'Stats', 'Data', 'Monsters', 'Pets', 'Gear', 'Library', 'Items', 'Quests', 'Sprites', 'Skills'] as $file) {
     require_once __DIR__ . "/../src/$file.php";
 }
 require __DIR__ . '/fields.php';
@@ -297,7 +297,8 @@ foreach (fields($here) as $i => $f) {
     if ($type === 'attack') {
         $form .= '<p class="hint">Kosongkan jenis serangan untuk skill pasif.</p><div class="row">' . select("{$name}[0]", ATTACKS, $cell($value, 0) === '' ? null : $cell($value, 0), 'Jenis serangan', 'Pasif')
             . select("{$name}[1]", TARGETS, $cell($value, 1), 'Sasaran') . "<input type=\"number\" name=\"{$name}[2]\" min=\"0\" max=\"1000\" aria-label=\"Biaya MP\" placeholder=\"MP\" value=\"" . h($cell($value, 2) ?? 8) . '">'
-            . select("{$name}[3]", ANIMATIONS, $cell($value, 3), 'Animasi') . '</div>';
+            . select("{$name}[3]", ANIMATIONS, $cell($value, 3), 'Animasi')
+            . "<input type=\"number\" name=\"{$name}[4]\" min=\"0\" max=\"9\" aria-label=\"Lama efek dalam ronde\" value=\"" . h($cell($value, 4) ?? 0) . '"></div><p class="hint">Angka terakhir: lama efek dalam ronde, untuk skill penguat. 0 = sekali pakai.</p>';
     } elseif ($type === 'gears') {
         $form .= $here === 'quest' ? '<p class="hint">Pemain hanya menerima yang cocok untuk kelasnya.</p>' : '';
         for ($k = 0; $k < ($f[3] ?? 5); $k++) {

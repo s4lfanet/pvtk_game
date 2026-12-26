@@ -35,6 +35,8 @@ After=network.target
 User=pvtk
 Environment=PVTK_IP=$HOST
 Environment=PVTK_DB=/var/lib/pvtk/pvtk.sqlite
+Environment=PVTK_PANEL_PORT=8443
+Environment=PVTK_PANEL_TLS=8444
 ExecStart=/usr/bin/php /opt/pvtk/server.php
 Restart=on-failure
 NoNewPrivileges=yes
@@ -44,7 +46,7 @@ ReadWritePaths=/var/lib/pvtk
 [Install]
 WantedBy=multi-user.target
 UNIT
-# Panel admin: PHP hanya di 127.0.0.1, dari luar lewat HTTPS port 8443
+# Panel admin: PHP (8090) dan HTTPS (8444) hanya di 127.0.0.1. Dari luar lewat server game: port 8443, atau port 30000 yang sama dengan game
 cat > /etc/systemd/system/pvtk-admin.service <<UNIT
 [Unit]
 Description=PVTK panel admin
@@ -72,7 +74,7 @@ Requires=pvtk-admin.service
 
 [Service]
 User=pvtk
-ExecStart=/usr/bin/socat OPENSSL-LISTEN:8443,reuseaddr,fork,max-children=30,verify=0,cert=/var/lib/pvtk/panel.pem TCP:127.0.0.1:8090
+ExecStart=/usr/bin/socat OPENSSL-LISTEN:8444,bind=127.0.0.1,reuseaddr,fork,max-children=30,verify=0,cert=/var/lib/pvtk/panel.pem TCP:127.0.0.1:8090
 Restart=on-failure
 NoNewPrivileges=yes
 ProtectSystem=strict
@@ -87,8 +89,9 @@ CMD
 chmod 755 /usr/local/sbin/pvtk-admin-password
 systemctl daemon-reload
 systemctl enable pvtk pvtk-admin pvtk-admin-https
-systemctl restart pvtk pvtk-admin pvtk-admin-https
+systemctl restart pvtk-admin pvtk-admin-https   # lebih dulu, sebab versi lama memakai port 8443
+systemctl restart pvtk
 if command -v ufw >/dev/null; then ufw allow 30000/tcp; ufw status | grep -q 8443 || ufw allow 8443/tcp; fi   # jangan timpa aturan panel yang sudah ada
 runuser -u pvtk -- env PVTK_DB=/var/lib/pvtk/pvtk.sqlite php /opt/pvtk/admin-password.php
-echo "Panel admin: https://$HOST:8443 (tidak terbuka? sudo bash buka-port-panel.sh)"
+echo "Panel admin: https://$HOST:30000   (atau https://$HOST:8443)"
 echo "Selesai. Log: journalctl -u pvtk -f"

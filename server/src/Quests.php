@@ -171,6 +171,11 @@ final class Quests
             static fn($i) => $i && (!isset(Data::$equip[$i]) || Gear::fits(Data::$equip[$i], $job))));
     }
 
+    private function level(int $actor): int
+    {
+        return (int)$this->db->run('SELECT level FROM actors WHERE id=?', [$actor])->fetchColumn();
+    }
+
     private function job(int $actor): int
     {
         return (int)$this->db->run('SELECT job FROM actors WHERE id=?', [$actor])->fetchColumn();
@@ -217,6 +222,7 @@ final class Quests
         $state = $this->state($actor);
         $east = $this->isEast($actor);
         $signs = array_fill_keys(self::people(), 0);
+        $level = $this->level($actor);
         $rank = [0 => 0, self::SIGN_DOING => 1, self::SIGN_AVAILABLE => 2, self::SIGN_SUBMIT => 3];
         $mark = static function (int $npc, int $sign) use (&$signs, $rank): void {
             if ($rank[$sign] > $rank[$signs[$npc]]) {
@@ -226,7 +232,7 @@ final class Quests
         foreach (Data::$quest as $id => $q) {
             $s = $state[$id] ?? null;
             if ($s === null) {
-                if (self::allowed($id, $east) && self::ready($state, $id)) {
+                if ($level >= $q[13] && self::allowed($id, $east) && self::ready($state, $id)) {
                     $mark($q[1], self::SIGN_AVAILABLE);
                 }
             } elseif (!$s['done']) {
@@ -269,7 +275,7 @@ final class Quests
         [$name, , $target, $summary, $offer, $done, $exp, $silver] = Data::$quest[$id];
         [$map, $gx, $gy] = Monsters::position($target);
         $b = pack('n', $id) . self::utf($name) . pack('C', 1) . self::utf($summary) . self::utf($offer)
-            . pack('n2C', self::SHOW_GUIDE | (Data::$quest[$id][10] === 0 ? self::GUIDE_MISSION : 0), $map, $target) . pack('nC2', $map, $gx, $gy)
+            . pack('n2C', self::SHOW_GUIDE | ($id === 1 ? self::GUIDE_MISSION : 0), $map, $target) . pack('nC2', $map, $gx, $gy)
             . self::utf($offer) . self::utf($summary) . self::utf($done)
             . pack('Nn2', $exp, 0, $silver);
         $gifts = self::gifts($id, $job);                           // hadiah barang; tidak ada barang pilihan
@@ -279,12 +285,15 @@ final class Quests
             $b .= pack('nC', $gift, 1) . self::utf($label) . pack('C2', $icon, $grade);
         }
         $b .= pack('C', 0);
-        $prev = Data::$quest[$id][10];
-        if ($prev) {                                               // syarat terima: quest sebelumnya selesai
-            $b .= pack('C', 1) . self::condition(9, pack('n', $prev) . self::utf(Data::$quest[$prev][0]));
-        } else {
-            $b .= pack('C', 0);
+        [10 => $prev, 13 => $level] = Data::$quest[$id];           // syarat terima: quest sebelumnya selesai, level cukup
+        $needs = [];
+        if ($prev) {
+            $needs[] = self::condition(9, pack('n', $prev) . self::utf(Data::$quest[$prev][0]));
         }
+        if ($level > 1) {
+            $needs[] = self::condition(1, pack('C', $level));
+        }
+        $b .= pack('C', count($needs)) . implode('', $needs);
         $hunts = self::hunts($id);
         $b .= pack('C', count($hunts));
         foreach ($hunts as $i => [$monster, $label, $need]) {
@@ -319,6 +328,11 @@ final class Quests
         $east = $this->isEast($actor);
         $ids = array_values(array_filter(array_keys(Data::$quest),
             static fn($id) => Data::$quest[$id][1] === $npc && self::allowed($id, $east)));
+        if (count($ids) > 8) {                                     // NPC dengan banyak quest: kirim yang bisa diambil saja
+            $state = $this->state($actor);
+            $level = $this->level($actor);
+            $ids = array_values(array_filter($ids, static fn($id) => empty($state[$id]['done']) && self::ready($state, $id) && $level >= Data::$quest[$id][13]));
+        }
         $job = $this->job($actor);
         $out = (new Packet(14501))->wByte(count($ids));
         foreach ($ids as $id) {
@@ -330,7 +344,7 @@ final class Quests
     public function accept(int $actor, int $npc, int $id): Packet
     {
         $state = $this->state($actor);
-        if (!isset(Data::$quest[$id]) || Data::$quest[$id][1] !== $npc || isset($state[$id])
+        if (!isset(Data::$quest[$id]) || Data::$quest[$id][1] !== $npc || isset($state[$id]) || $this->level($actor) < Data::$quest[$id][13]
             || !self::allowed($id, $this->isEast($actor)) || !self::ready($state, $id)) {
             return (new Packet(14502))->wByte(1)->wStr('Quest belum bisa diambil');
         }
@@ -422,7 +436,7 @@ final class Quests
     /** @return array{int,int,int}|null [peta, gx, gy]: peta sekarang diutamakan, lalu yang bisa didatangi */
     private function huntingGround(int $monster, int $from, bool $east): ?array
     {
-        foreach ([$from, ...array_reverse(array_keys(World::NAMES))] as $map) {
+        foreach ([$from, ...array_reverse(array_keys(World::NAMES)), ...array_keys(array_filter(Data::$dungeon, static fn($d) => $d[5]))] as $map) {
             $at = World::allowed($map, $east) ? Monsters::spawnOf($map, $monster) : null;
             if ($at) {
                 return [$map, ...$at];

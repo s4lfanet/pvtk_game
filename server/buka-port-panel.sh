@@ -8,6 +8,10 @@ FROM="${1:-}"
 if [ -n "$FROM" ] && ! [[ $FROM =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}(/[0-9]{1,2})?$ ]]; then echo "IP tidak valid: $FROM"; exit 1; fi
 PANEL=8443; GAME=30000; FOUND=0
 
+# panel juga bisa dibuka lewat port game, jadi batas IP dijaga oleh server sendiri
+if [ -n "$FROM" ]; then echo "$FROM" > /var/lib/pvtk/panel-ip && chmod 644 /var/lib/pvtk/panel-ip && echo "[ok] panel hanya untuk $FROM"
+else rm -f /var/lib/pvtk/panel-ip; fi
+
 for S in pvtk pvtk-admin pvtk-admin-https; do
   if systemctl is-active --quiet "$S"; then echo "[ok] layanan $S hidup"
   elif systemctl cat "$S" >/dev/null 2>&1; then echo "[..] menyalakan $S"; systemctl enable --now "$S" || echo "[!!] $S gagal hidup, lihat: journalctl -u $S -n 30"
@@ -42,9 +46,16 @@ for P in $GAME $PANEL; do
   if ss -ltnH "sport = :$P" | grep -q .; then echo "[ok] port $P didengarkan: $(ss -ltnpH "sport = :$P" | sed -n 's/.*users:((\"\([^\"]*\)\".*/\1/p' | head -1)"
   else echo "[!!] tidak ada program di port $P"; fi
 done
-CODE="$(curl -ks -o /dev/null -w '%{http_code}' --max-time 5 https://127.0.0.1:$PANEL/ 2>/dev/null)"
-if [ "$CODE" = 200 ]; then echo "[ok] panel menjawab dari dalam VPS"; else echo "[!!] panel belum menjawab (kode ${CODE:-kosong})"; fi
+for P in $GAME $PANEL; do
+  CODE="$(curl -ks -o /dev/null -w '%{http_code}' --max-time 5 https://127.0.0.1:$P/ 2>/dev/null)"
+  if [ "$CODE" = 200 ]; then echo "[ok] panel menjawab di port $P dari dalam VPS"
+  elif [ -n "$FROM" ]; then echo "[..] port $P menolak dari dalam VPS, wajar karena panel dibatasi untuk $FROM"
+  else echo "[!!] panel belum menjawab di port $P (kode ${CODE:-kosong}); lihat: journalctl -u pvtk -u pvtk-admin -u pvtk-admin-https -n 40"; fi
+done
+IP="$(systemctl show pvtk -p Environment 2>/dev/null | grep -o 'PVTK_IP=[^ ]*' | cut -d= -f2)"
 echo
-echo "Coba buka dari HP: https://<IP-VPS>:$PANEL"
-echo "Kalau semua [ok] tetapi tetap tidak terbuka, port $PANEL ditutup di luar VPS: izinkan TCP $PANEL dan $GAME"
-echo "di menu Firewall / Security Group pada situs penyedia VPS (script ini tidak bisa mengubahnya)."
+echo "Buka dari HP, lengkap dengan https:// di depan:"
+echo "  https://${IP:-IP-VPS}:$GAME    <- port game, pasti terbuka kalau game bisa dimainkan"
+echo "  https://${IP:-IP-VPS}:$PANEL"
+echo "Browser akan memperingatkan soal sertifikat: pilih Lanjutan, lalu Lanjutkan."
+echo "Kalau hanya $PANEL yang tidak terbuka, port itu ditutup di menu Firewall / Security Group penyedia VPS. Pakai saja yang $GAME."

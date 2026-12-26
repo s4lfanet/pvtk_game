@@ -58,12 +58,19 @@ final class Items
             ->wByte(0);                                       // syarat VIP
     }
 
-    /** Toko 1 ramuan, 2 senjata, 3 baju. Toko perlengkapan hanya menampilkan yang cocok untuk kelas pembeli. */
-    public static function writeShop(Packet $p, int $shop, int $job): void
+    /** Barang di sebuah toko; perlengkapan hanya yang cocok untuk kelas ini, diurutkan menurut level. @return array<int,array> */
+    public static function sold(int $shop, int $job): array
     {
         $sold = array_filter(Data::$goods, static fn($i, $id) => $i[8] === $shop
             && (!isset(Data::$equip[$id]) || Gear::fits(Data::$equip[$id], $job)), ARRAY_FILTER_USE_BOTH);
-        uksort($sold, static fn($x, $y) => [Data::$equip[$x][Gear::LEVEL] ?? 0, $x] <=> [Data::$equip[$y][Gear::LEVEL] ?? 0, $y]);
+        uksort($sold, static fn($x, $y) => [Data::$equip[$x][Gear::LEVEL] ?? 0, $sold[$x][4], $sold[$x][3]] <=> [Data::$equip[$y][Gear::LEVEL] ?? 0, $sold[$y][4], $sold[$y][3]]);
+        return $sold;
+    }
+
+    /** Toko 1 ramuan, 2 senjata, 3 baju, 4 pet. */
+    public static function writeShop(Packet $p, int $shop, int $job): void
+    {
+        $sold = self::sold($shop, $job);
         $p->wByte(0)->wByte(count($sold));                    // hasil, jumlah
         foreach ($sold as $id => $item) {
             self::writeAttributes($p, $id);

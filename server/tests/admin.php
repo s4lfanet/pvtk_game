@@ -3,12 +3,12 @@ declare(strict_types=1);
 // Panel admin + pengaruhnya ke server game. Butuh kedua server hidup dengan PVTK_DB yang sama:
 //   php -S 127.0.0.1:8090 -t admin admin/index.php
 // Pakai: PVTK_DB=... php tests/admin.php <password admin>
-foreach (['Packet', 'Database', 'World', 'Stats', 'Data', 'Monsters', 'Pets', 'Gear', 'Items', 'Quests', 'Sprites', 'Skills'] as $f) {
+foreach (['Packet', 'Database', 'World', 'Stats', 'Data', 'Monsters', 'Pets', 'Gear', 'Library', 'Items', 'Quests', 'Sprites', 'Skills'] as $f) {
     require __DIR__ . "/../src/$f.php";
 }
 $db = new Database(getenv('PVTK_DB'));
 const PAGES_TEST = ['item' => [1, 30100], 'equip' => [2101, 20400, 31000, 45301], 'monster' => [4, 7, 60], 'group' => [5, 36], 'spawn' => [1, 2, 3, 4, 5], 'npc' => [6, 18],
-    'quest' => [1, 9, 21, 25, 31], 'skill' => [301, 304, 405], 'dungeon' => [100, 101, 102], 'pet' => [1, 12], 'petskill' => [5000, 5308, 5401]];
+    'quest' => [1, 9, 21, 25, 31, 150, 172], 'skill' => [301, 304, 405, 618], 'dungeon' => [100, 101, 102], 'pet' => [1, 12], 'petskill' => [5000, 5308, 5402, 800]];
 $cookie = '';
 function web(string $query, ?array $post = null): string
 {
@@ -97,7 +97,7 @@ check('barang baru', str_contains(web('p=item&id=new', ['f0' => 'Ramuan Uji', 'f
 check('EXP 300%', str_contains(web('p=settings', ['exp' => 300, 'silver' => 200, 'notice' => 'Halo', 'register' => '1']), 'tersimpan'));
 usleep(2200000);
 $shop = call((new Packet(12004))->wShort(1));
-check('toko menjual barang baru', $shop->byte() === 0 && $shop->byte() === 4);
+check('toko menjual barang baru', $shop->byte() === 0 && $shop->byte() === 10);
 check('dungeon: level kurang ditolak', $jump(100) === 255);
 check('ubah level', str_contains(web("p=players&id=$id", ['do' => 'stats', 'level' => 15, 'exp' => 0, 'money' => 500, 'map' => '']), 'Tersimpan'));
 check('dungeon: masuk', $jump(100) === 0);

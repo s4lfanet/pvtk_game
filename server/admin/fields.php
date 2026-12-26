@@ -36,7 +36,8 @@ function fields(string $kind): array
         }
     }
     $skills = [1 => 'STR', 3 => 'CON', 5 => 'AGI', 7 => 'INT', 9 => 'WIS', 12 => 'HP maksimum %', 14 => 'MP maksimum %', 25 => 'Menghindar %',
-        27 => 'Kritis %', 28 => 'Serangan tebas %', 29 => 'Serangan tusuk %', 30 => 'Serangan sihir %', 49 => 'Memulihkan HP', 81 => 'Kerusakan'];
+        27 => 'Kritis %', 13 => 'MP maksimum', 31 => 'Tahan tebas %', 32 => 'Tahan tusuk %', 33 => 'Tahan sihir %', 53 => 'Kecepatan', 54 => 'Akurasi', 56 => 'Akurasi sihir', 64 => 'Ketahanan status',
+        67 => 'Tangkis', 133 => 'Kerusakan pedang %', 134 => 'Kerusakan golok %', 135 => 'Kerusakan senjata berat %', 137 => 'Kerusakan tongkat %', 28 => 'Serangan tebas %', 29 => 'Serangan tusuk %', 30 => 'Serangan sihir %', 49 => 'Memulihkan HP', 81 => 'Kerusakan'];
     return match ($kind) {
         'item' => [
             ['Nama', 'text', 40], ['Keterangan', 'text', 120], ['Nomor ikon', 'int', 0, 255], ['Harga (silver)', 'int', 0, 1000000],
@@ -67,7 +68,7 @@ function fields(string $kind): array
             ['Buruan', 'hunts', $monsters], ['Hadiah barang', 'select', [0 => 'Tidak ada'] + names(Data::$item)],
             ['Terbuka setelah quest', 'select', [0 => 'Langsung terbuka'] + names(Data::$quest)],
             ['Faksi', 'select', ['Semua', 'Barat (Warrior, Mage)', 'Timur (Swordsman, Taoist)']],
-            ['Hadiah perlengkapan', 'gears', names(Data::$equip)]],
+            ['Hadiah perlengkapan', 'gears', names(Data::$equip)], ['Level minimum', 'int', 1, 60]],
         'skill' => [
             ['Nama', 'text', 40], ['Keterangan', 'text', 120], ['Level karakter minimum', 'int', 1, 100], ['Efek', 'select', $skills],
             ['Nilai di level 1', 'int', 1, 3000], ['Tambahan tiap level', 'int', 0, 3000], ['Serangan', 'attack'],
@@ -83,8 +84,9 @@ function fields(string $kind): array
             ['Skill khas', 'gears', names(Data::$petskill), 3]],
         'petskill' => [
             ['Nama', 'text', 40], ['Keterangan', 'text', 120], ['Level pet minimum', 'int', 1, 60],
-            ['Efek', 'select', $skills + [2 => 'STR %', 4 => 'CON %', 6 => 'AGI %', 8 => 'INT %', 11 => 'HP maksimum', 13 => 'MP maksimum', 31 => 'Tahan tebas %', 32 => 'Tahan tusuk %', 33 => 'Tahan sihir %']],
-            ['Nilai di level 1', 'int', 1, 3000], ['Tambahan tiap level', 'int', 0, 3000], ['Serangan', 'attack'], ['Golongan', 'select', Pets::KINDS]],
+            ['Efek', 'select', $skills + [2 => 'STR %', 4 => 'CON %', 6 => 'AGI %', 8 => 'INT %', 11 => 'HP maksimum', 23 => 'Kecepatan %']],
+            ['Nilai di level 1', 'int', 1, 3000], ['Tambahan tiap level', 'int', 0, 3000], ['Serangan', 'attack'], ['Golongan', 'select', Pets::KINDS],
+            ['Untuk sifat', 'select', [0 => 'Semua'] + Pets::TRAITS, 'Hanya berlaku untuk skill pelatih.']],
     };
 }
 
@@ -100,7 +102,7 @@ function names(array $list): array
 
 const ATTACKS = [0 => 'Tebas', 2 => 'Tusuk', 4 => 'Sihir', 6 => 'Bantuan'];
 const TARGETS = [10 => 'Satu musuh', 13 => 'Tiga musuh sejajar', 17 => 'Area kotak', 20 => 'Satu kawan',
-    11 => 'Dua musuh depan-belakang', 12 => 'Dua musuh berjajar', 16 => 'Musuh berbentuk salib', 19 => 'Semua musuh', 33 => 'Kawan paling lemah', 35 => 'Pemilik pet'];
+    11 => 'Dua musuh depan-belakang', 12 => 'Dua musuh berjajar', 14 => 'Empat musuh sejajar', 16 => 'Musuh berbentuk salib', 29 => 'Semua kawan', 30 => 'Diri sendiri', 19 => 'Semua musuh', 33 => 'Kawan paling lemah', 35 => 'Pemilik pet'];
 const ANIMATIONS = [1307 => 'Petir', 1329 => 'Tebasan putar', 1332 => 'Penyembuhan', 1338 => 'Tusukan cepat', 1341 => 'Tebasan kuat',
     1342 => 'Naga pedang', 1354 => 'Dinding api', 1382 => 'Peluru sihir'];
 /** Jenis data: judul, penjelasan, rentang ID untuk entri baru (null = tidak bisa ditambah). */
@@ -111,8 +113,8 @@ const PAGES = [
     'group' => ['Kelompok', 'Berapa monster dalam satu pertarungan, dan siapa yang membantu pemain.', [200, 899]],
     'spawn' => ['Peta', 'Letak monster di tiap peta.', null],
     'dungeon' => ['Dungeon', 'Dimasuki lewat Penjaga Kota di desa.', [Data::DUNGEON_FROM, Data::DUNGEON_TO]],
-    'quest' => ['Quest', 'Cerita, buruan, hadiah, dan urutan quest.', [40, 250]],
-    'skill' => ['Skill', 'Skill yang diajarkan guru di desa.', [700, 999]],
+    'quest' => ['Quest', 'Cerita, buruan, hadiah, dan urutan quest.', [40, 149]],
+    'skill' => ['Skill', 'Skill yang diajarkan guru di desa.', [1000, 1499]],
     'pet' => ['Jenis pet', 'Supaya bisa didapat pemain, buat juga telurnya di halaman Barang.', [100, 199]],
     'petskill' => ['Skill pet', 'Skill menyerang dan menyembuhkan dipakai otomatis tiap ronde.', [5600, 5699]],
     'npc' => ['NPC', 'Nama, ucapan, dan letak warga.', null],
@@ -158,7 +160,8 @@ function parseForm(string $kind, array $old, array $post): array
             'gears' => array_values(array_unique(array_map(static fn($g) => $pick($label, $g, $f[2]),
                 array_filter(is_array($v) ? array_slice($v, 0, $f[3] ?? 5) : [], static fn($g) => $g !== '')))),
             'attack' => ($v[0] ?? '') === '' ? null : [$pick('Jenis serangan', $v[0], ATTACKS), $pick('Sasaran', $v[1] ?? '', TARGETS),
-                $int('Biaya MP', $v[2] ?? '', 0, 1000), $pick('Animasi', $v[3] ?? '', ANIMATIONS)],
+                $int('Biaya MP', $v[2] ?? '', 0, 1000), $pick('Animasi', $v[3] ?? '', ANIMATIONS),
+                ...array_filter([$int('Lama efek', $v[4] ?? '0', 0, 9)])],
             'spawns' => array_map(static fn($r) => [$pick($label, $r[0], $f[2]), $int('Posisi X', $r[1] ?? '', 0, 27), $int('Posisi Y', $r[2] ?? '', 0, 34)],
                 array_values($rows($v))),
         };

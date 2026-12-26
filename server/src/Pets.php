@@ -52,15 +52,8 @@ final class Pets
         5312 => ['Amukan Lava', 'Tebasan ke musuh berbentuk salib.', 1, 81, 14, 10, [0, 16, 8, 1329], 2],
         5022 => ['Zirah Kuno', 'Menambah tahan tebas.', 1, 31, 8, 4, null, 2],
         5102 => ['Kelincahan Bawaan', 'Menambah AGI.', 1, 5, 3, 2, null, 2],
-        5401 => ['Latihan STR', 'Menambah STR.', 1, 1, 2, 2, null, 0],
         5402 => ['Latihan CON', 'Menambah CON.', 1, 3, 2, 2, null, 0],
-        5403 => ['Latihan AGI', 'Menambah AGI.', 1, 5, 2, 2, null, 0],
-        5404 => ['Latihan INT', 'Menambah INT.', 1, 7, 2, 2, null, 0],
         5405 => ['Penguat Tubuh', 'Menambah HP maksimum.', 3, 12, 3, 2, null, 0],
-        5406 => ['Tenaga Tebas', 'Menambah serangan tebas.', 3, 28, 3, 2, null, 0],
-        5407 => ['Tenaga Tusuk', 'Menambah serangan tusuk.', 3, 29, 3, 2, null, 0],
-        5408 => ['Tenaga Sihir', 'Menambah serangan sihir.', 3, 30, 3, 2, null, 0],
-        5409 => ['Naluri Berburu', 'Menambah peluang kritis.', 5, 27, 2, 1, null, 0],
         5501 => ['Bakat: Daya Hidup', 'Menambah HP maksimum.', 1, 12, 6, 4, null, 1],
         5502 => ['Bakat: Kuat', 'Menambah STR dalam persen.', 1, 2, 5, 3, null, 1],
         5503 => ['Bakat: Kokoh', 'Menambah CON dalam persen.', 1, 4, 5, 3, null, 1],
@@ -378,6 +371,11 @@ final class Pets
         return true;
     }
 
+    private static function trait(array $pet): int
+    {
+        return Data::$pet[(int)$pet['species']][self::TRAIT];
+    }
+
     private static function need(int $id, int $level): int
     {
         return Data::$petskill[$id][2] + 2 * ($level - 1);
@@ -397,7 +395,7 @@ final class Pets
             return $out->wByte(-1)->wStr('Pasang pet dulu sebelum menemui pelatih');
         }
         $have = self::known($pet['learned']);
-        $list = array_keys(array_filter(Data::$petskill, static fn($s) => $s[7] === 0));
+        $list = array_keys(array_filter(Data::$petskill, static fn($s) => $s[7] === 0 && in_array($s[8], [0, self::trait($pet)], true)));
         $out->wByte(count($list))->wByte(40);
         foreach ($list as $id) {
             $level = min(self::MAX_SKILL, ($have[$id] ?? 0) + 1);
@@ -415,7 +413,7 @@ final class Pets
             return $fail('Pasang pet dulu');
         }
         $have = self::known($pet['learned']);
-        if ((Data::$petskill[$id][7] ?? 1) !== 0 || $level !== ($have[$id] ?? 0) + 1 || $level > self::MAX_SKILL) {
+        if ((Data::$petskill[$id][7] ?? 1) !== 0 || !in_array(Data::$petskill[$id][8], [0, self::trait($pet)], true) || $level !== ($have[$id] ?? 0) + 1 || $level > self::MAX_SKILL) {
             return $fail('Skill ini tidak bisa dipelajari');
         }
         if ((int)$pet['level'] < self::need($id, $level)) {
