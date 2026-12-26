@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Arahkan APK ke VPS. Butuh: java, apktool.jar (env APKTOOL), zipalign, apksigner.
 # Pakai: APKTOOL=apktool.jar ./patch-apk.sh PVTK_English.apk <IP-atau-domain>
+# Musik latar (opsional): MUSIK=<folder berisi main.mp3, city.mp3, wild.mp3, att.mp3>
 set -euo pipefail
 APK="${1:?apk}"; HOST="${2:?IP atau domain VPS}"
 [[ $HOST =~ ^[A-Za-z0-9.-]+$ ]] || { echo "Host tidak valid"; exit 1; }
@@ -13,6 +14,15 @@ sed -i "s/\"123\.30\.142\.219\"/\"$HOST\"/g" "${FILES[@]}"
 : > "$W/app/assets/report_url.txt"   # matikan kirim teks ke pihak ketiga
 : > "$W/app/assets/ota_url.txt"      # matikan OTA pihak ketiga
 sed -i 's/ android:debuggable="true"//' "$W/app/AndroidManifest.xml"
+if [ -n "${MUSIK:-}" ]; then
+  mkdir -p "$W/app/assets/music" "$W/app/smali/pvtk"
+  cp "$MUSIK"/{main,city,wild,att}.mp3 "$W/app/assets/music/"
+  cp "$(dirname "$0")/musik/Musik.smali" "$W/app/smali/pvtk/"
+  PIP="$W/app/smali/com/lori/app/PipActivity.smali"
+  sed -i '/^\.method protected onCreate(Landroid\/os\/Bundle;)V/,/^\.end method/ s|^    \.prologue$|&\n    invoke-static/range {p0 .. p0}, Lpvtk/Musik;->mulai(Landroid/app/Activity;)V\n|' "$PIP"
+  grep -q 'Lpvtk/Musik;->mulai' "$PIP" || { echo "Titik pasang musik tidak ditemukan"; exit 1; }
+  sed -i 's/^doNotCompress:$/&\n- mp3/' "$W/app/apktool.yml"   # openFd butuh file tanpa kompresi
+fi
 java -jar "$APKTOOL" b -q -o "$W/unsigned.apk" "$W/app"
 zipalign -f 4 "$W/unsigned.apk" "$W/aligned.apk"
 
