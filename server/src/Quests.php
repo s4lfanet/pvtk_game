@@ -52,7 +52,7 @@ final class Quests
             'Iblis kecil di Cunkou mengamuk. Kalahkan 5 Xiao Emo lalu lapor padaku.',
             'Gerakanmu hebat. Kita teruskan!', 400, 400, [4, 'Xiao Emo', 5]],
         10 => ['Prajurit Xieling', self::JENNY, self::JENNY, 'Kalahkan 4 Xieling Bing.',
-            'Pengikut Xieling sudah menembus barisan kita. Kalahkan 4 Xieling Bing.',
+            'Pengikut Xieling sudah menembus barisan kita. Kalahkan 4 Xieling Bing. Tenang, aku ikut bertarung bersamamu!',
             'Barisan mereka mulai goyah.', 1000, 600, [5, 'Xieling Bing', 4]],
         11 => ['Mayat Berjalan', self::JENNY, self::CAPTAIN, 'Kalahkan 3 Fushi, lapor ke Jun Ge.',
             'Masih ada Fushi di ujung selatan. Habisi 3 ekor, lalu kabari Jun Ge.',

@@ -38,6 +38,12 @@ final class Monsters
         12 => [12, [4]],
     ];
 
+    // NPC yang ikut bertarung di pihak pemain. Teks quest asli di APK: "Trân Ni akan membantumu" (4 Lính Tà Linh).
+    private const HELPERS = [5 => 20];       // groupId => id di FIGHTERS
+    private const FIGHTERS = [
+        20 => ['珍妮 Zhenni', 416, 8, 320, 20, 30],   // sprite battle, level, hp, atkMin, atkMax; angka buatan sendiri
+    ];
+
     // peta => [groupId, gx, gy]; ID NPC monster = urutan + 1
     private const SPAWNS = [
         World::VILLAGE => [[11, 8, 24], [12, 19, 24]],   // hanya monster tutorial; maksimum 5: ID NPC warga mulai 6
@@ -150,17 +156,26 @@ final class Monsters
     {
         $p->wByte(count(self::GROUPS));
         foreach (self::GROUPS as $id => [$type, $positions]) {
-            $p->wShort($id)->wByte(0)->wShort(0)->wByte(0);   // tipe, grup lanjutan, flag
+            $helper = self::HELPERS[$id] ?? 0;
+            $p->wShort($id)->wByte(0)->wShort(0)->wByte($helper ? 2 : 0);   // tipe, grup lanjutan, flag (2 = ada NPC)
             for ($pos = 0; $pos < 10; $pos++) {
                 $p->wShort(in_array($pos, $positions, true) ? $type : 0);
+            }
+            if ($helper) {
+                $p->wShort($helper)->wShort(0)->wShort(0)->wShort(0);
             }
         }
     }
 
     public static function writeTypes(Packet $p): void
     {
-        $p->wByte(count(self::TYPES));
-        foreach (self::TYPES as $id => [$name, $sprite, $level, $hp, $min, $max]) {
+        $all = self::FIGHTERS;
+        foreach (self::TYPES as $id => $t) {
+            $t[1] += 100;                                             // 600-an = versi battle dari sprite 500-an
+            $all[$id] = $t;
+        }
+        $p->wByte(count($all));
+        foreach ($all as $id => [$name, $sprite, $level, $hp, $min, $max]) {
             $p->wInt($id)->wStr($name)->wInt($sprite)->wByte($level)->wByte(0)
                 ->wInt($hp)->wInt(0)                                  // hpMax, mpMax
                 ->wShort(10 + $level)->wByte(0)                       // speed, tipe serang
