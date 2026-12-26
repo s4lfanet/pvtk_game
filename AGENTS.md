@@ -59,6 +59,7 @@ Perubahan harus berlaku lewat update itu saja, tanpa langkah manual tambahan di 
 - Jangan minta data akun pemain atau berkas internal perusahaan dari pihak lain.
 
 ## Status verifikasi
-Uji otomatis lolos di 1.3.1. **Belum dikonfirmasi di HP** untuk CP, jalan otomatis ke NPC penerima (10527), dan quest 222-247 (1.3.0). Ikon pet dan teks Inggris 1.2.0 sudah dikonfirmasi.
+Uji otomatis lolos di 1.3.2. **Belum dikonfirmasi di HP** untuk CP, jalan otomatis ke NPC penerima (10527), dan quest 222-247 (1.3.0). Ikon pet dan teks Inggris 1.2.0 sudah dikonfirmasi.
 CP, quest 222-247 (isi celah Lv 10-14 dan antar dungeon) dan semua angkanya buatan sendiri. APK China tidak berisi database item/quest (data game ada di server), jadi tidak ada yang bisa disalin dari sana.
 1.3.1: karakter Timur (Swordsman, Taoist) mulai di Shushan (map 3, quest 14 dari Elder); Barat (Warrior, Mage) tetap di desa (quest 1). Dasar: panduan lama menyebut desa pemula kedua faksi berbeda; pembagian desa mana milik siapa adalah kesimpulan dari teks asli, belum pasti.
+1.3.2: audit NPC pembantu. Quest 9 (5 Little Imp) tanpa pembantu (teks asli: tidak bisa membantu); grup quest 164 (Timur) dibantu Ziyan, bukan Jenny. Pembantu menempel pada kelompok monster, bukan pada quest.
