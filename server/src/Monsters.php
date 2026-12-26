@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** Monster di peta Desa Awal. Sprite 500/504/508 ada di dalam APK. */
+/** Monster dan NPC di Làng Diệu Kỳ. Sprite 500/504/508 ada di dalam APK. */
 final class Monsters
 {
     // id => [nama, sprite, level, hp, atkMin, atkMax, exp, uang]
@@ -19,13 +19,25 @@ final class Monsters
     ];
 
     // [groupId, gx, gy]
-    private const SPAWNS = [[1, 4, 4], [1, 15, 4], [2, 4, 15], [2, 16, 12], [3, 16, 16]];
+    private const SPAWNS = [[1, 8, 24], [1, 19, 24], [2, 6, 28], [2, 21, 28], [3, 14, 29]];
 
-    // Warga: [nama, sprite, gx, gy, tipe (0 bicara, 2 toko), ucapan]
+    // Warga: [nama, sprite, gx, gy, tipe (0 quest, 2 toko), ucapan]. Sprite 701/901 = model cadangan klien.
+    // Sumur memakai sprite 0 (tak terlihat) di depan gambar sumur.
     private const PEOPLE = [
-        ['Tetua Desa', 701, 8, 7, 0, 'Selamat datang di Desa Awal. Sentuh monster di lapangan untuk berlatih. Kumpulkan silver, lalu beli ramuan di Pedagang.'],
-        ['Pedagang', 901, 12, 8, 2, 'Silakan lihat ramuan saya.'],
+        ['Trưởng Thôn', 701, 11, 10, 0, 'Semoga Làng Diệu Kỳ selalu damai.'],
+        ['Vân Thường', 901, 18, 11, 0, 'Berburu butuh kesabaran.'],
+        ['Tiểu Duyệt', 901, 7, 11, 0, 'Jahitanku belum selesai.'],
+        ['Chàng Sầu', 701, 5, 19, 0, 'Haah...'],
+        ['Giếng Nước', 0, 14, 10, 0, 'Air sumur yang jernih.'],
+        ['Pedagang', 901, 20, 14, 2, 'Silakan lihat ramuan saya.'],
     ];
+
+    /** @return array{int,int} posisi NPC warga menurut ID di peta */
+    public static function position(int $npc): array
+    {
+        $p = self::PEOPLE[$npc - count(self::SPAWNS) - 1];
+        return [$p[2], $p[3]];
+    }
 
     /** Data NPC (di-gzip) untuk NPC.parseNPCData; tipe 1 = monster di peta. */
     public static function npcData(): string

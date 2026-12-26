@@ -38,11 +38,11 @@ $r->byte(); $actor = $r->int();
 $w = call((new Packet(2))->wInt($actor));
 check('masuk dunia', $w->byte() === 0);
 file_put_contents(sys_get_temp_dir() . '/pvtk_enter.bin', $w->encode());
-fwrite($s, (new Packet(10504))->wByte(5)->wByte(6)->encode());
+fwrite($s, (new Packet(10504))->wByte(10)->wByte(12)->encode());
 $d = call((new Packet(10503))->wShort(1)->wByte(0)->wInt(15360)->wByte(0)->wByte(0));
 file_put_contents(sys_get_temp_dir() . '/pvtk_world.bin', $d->encode());
 $d->byte(); $d->int();
-check('posisi tersimpan', $d->byte() === 5 && $d->byte() === 6);
+check('posisi tersimpan', $d->byte() === 10 && $d->byte() === 12);
 check('data NPC, grup, monster', $d->int() === 7168);
 
 $report = fn(int $hp, int $group) => (new Packet(12502))->wInt(195)->wInt(100)->wInt($hp)->wInt(100)
@@ -98,6 +98,30 @@ check('ramuan yang dipakai di battle berkurang', $r->byte() === 255);
 call((new Packet(12006))->wShort(1)->wInt(1)->wShort(30)->wByte(1));
 call((new Packet(12005))->wShort(1)->wInt(3)->wByte(1)->wByte(0));
 file_put_contents(sys_get_temp_dir() . '/pvtk_enter.bin', call((new Packet(2))->wInt($actor))->encode());
+
+// --- rantai quest ---
+$q = static fn(int $t, int $npc, int $id) => $t === 14503
+    ? call((new Packet($t))->wShort($npc)->wShort($id)->wInt(-1))
+    : call((new Packet($t))->wShort($npc)->wShort($id));
+$offer = call((new Packet(14501))->wShort(6)->wByte(0)->wByte(0));
+file_put_contents(sys_get_temp_dir() . '/pvtk_quest.bin', $offer->encode());
+check('Trưởng Thôn menawarkan 2 quest', $offer->byte() === 2);
+check('quest berantai tidak bisa dilompati', $q(14502, 7, 2)->byte() === 1);
+foreach ([[1, 6, 7], [2, 7, 8], [3, 8, 9], [4, 9, 10], [5, 10, 6]] as [$id, $from, $to]) {
+    check("ambil quest $id", $q(14502, $from, $id)->byte() === 0);
+    check("lapor quest $id ke NPC salah ditolak", $q(14503, $from, $id)->byte() === 1);
+    check("selesai quest $id", $q(14503, $to, $id)->byte() === 0);
+}
+check('quest tidak bisa diulang', $q(14502, 6, 1)->byte() === 1);
+check('ambil quest berburu', $q(14502, 6, 6)->byte() === 0);
+check('belum berburu ditolak', $q(14503, 6, 6)->byte() === 1);
+for ($i = 0; $i < 3; $i++) {
+    fwrite($s, (new Packet(12501))->encode());
+    usleep(1100000);
+    call($report(150, 1));
+}
+file_put_contents(sys_get_temp_dir() . '/pvtk_enter.bin', call((new Packet(2))->wInt($actor))->encode());
+check('selesai quest berburu', $q(14503, 6, 6)->byte() === 0);
 
 $r = call((new Packet(10535))->wInt(0));
 check('sumber daya sprite: kosong', $r->byte() === 0);

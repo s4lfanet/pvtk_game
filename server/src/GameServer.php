@@ -14,11 +14,13 @@ final class GameServer
 
     public readonly Social $social;
     private readonly Items $items;
+    private readonly Quests $quests;
 
     public function __construct(private Database $db, private array $config)
     {
         $this->social = new Social();
         $this->items = new Items($db);
+        $this->quests = new Quests($db);
     }
 
     /** @param array $conn state per koneksi  @return Packet|null balasan */
@@ -43,6 +45,7 @@ final class GameServer
             12501 => $this->battleStart($conn),
             12502 => $this->battleEnd($p, $conn),
             12001 => $this->bag($p, $conn),
+            14501, 14502, 14503, 14504 => $this->quest($p, $conn),
             10535 => (new Packet(10535))->wByte(0),   // tidak ada sprite tambahan
             12004 => $this->shopList($p, $conn),
             12005 => $this->shopBuy($p, $conn),
@@ -72,7 +75,11 @@ final class GameServer
             ->wByte(0)->wInt(0)
             ->wByte(0)->wShort(0)
             ->wByte(0)->wInt(0);
-        World::enter($out, $a, $this->items);
+        if (!World::canWalk((int)$a['gx'], (int)$a['gy'])) {   // posisi lama kini tertutup
+            [$a['gx'], $a['gy']] = World::START;
+            $this->db->run('UPDATE actors SET gx=?, gy=? WHERE id=?', [...World::START, $a['id']]);
+        }
+        World::enter($out, $a, $this->items, $this->quests);
         return $out;
     }
 
@@ -180,6 +187,8 @@ final class GameServer
         $this->db->run('UPDATE actors SET level=?, exp=?, money=money+? WHERE id=?',
             [$level, $exp, $money, $conn['actor']]);
 
+        $this->quests->killed($conn['actor'], $type, $count);
+
         $out = (new Packet(12502))->wByte(2)->wInt($money)->wInt($gainExp)->wByte($up);
         if ($up) {
             $out->wInt($exp)->wInt(Stats::expMax($level))->wShort(0)->wByte(0);
@@ -235,6 +244,20 @@ final class GameServer
         }
         return $done ? (new Packet(12001))->wByte($wait)
             : (new Packet(12001))->wByte(-1)->wStr('Barang tidak bisa dipakai');
+    }
+
+    private function quest(Packet $p, array $conn): ?Packet
+    {
+        if (!isset($conn['actor'])) {
+            return null;
+        }
+        $actor = $conn['actor'];
+        return match ($p->type) {
+            14501 => $this->quests->offers($p->short()),
+            14502 => $this->quests->accept($actor, $p->short(), $p->short()),
+            14503 => $this->quests->submit($actor, $p->short(), $p->short()),
+            14504 => $this->quests->abandon($actor, $p->short()),
+        };
     }
 
     private function shopList(Packet $p, array $conn): ?Packet
@@ -298,7 +321,7 @@ final class GameServer
     private function move(Packet $p, array $conn): ?Packet
     {
         [$gx, $gy] = [$p->byte(), $p->byte()];
-        if (isset($conn['actor']) && $gx < World::SIZE && $gy < World::SIZE) {
+        if (isset($conn['actor']) && World::canWalk($gx, $gy)) {
             $this->db->run('UPDATE actors SET gx=?, gy=? WHERE id=?', [$gx, $gy, $conn['actor']]);
             $this->social->moved($conn['id'], $gx, $gy);
         }

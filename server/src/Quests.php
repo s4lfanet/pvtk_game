@@ -1,0 +1,167 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Rantai quest Làng Diệu Kỳ. Nama tokoh dan urutan diambil dari kamus teks di APK;
+ * urutan persisnya perkiraan, kalimat ditulis ulang, dan hadiah buatan sendiri.
+ */
+final class Quests
+{
+    // ID NPC di peta (lanjutan setelah monster)
+    public const CHIEF = 6, HUNTER = 7, SEAMSTRESS = 8, YOUTH = 9, WELL = 10, MERCHANT = 11;
+
+    // id => [judul, NPC pemberi, NPC tujuan, ringkasan, tawaran, ucapan selesai, exp, silver, [monster, nama, jumlah]|null]
+    private const LIST = [
+        1 => ['Tersadar', self::CHIEF, self::HUNTER, 'Temui Vân Thường.',
+            '{1}, kamu sudah sadar! Ini Làng Diệu Kỳ. Beberapa hari lalu kamu terluka dan semua orang cemas. Vân Thường sepertinya mencarimu, temuilah dia.',
+            'Kamu sudah bisa berjalan! Aku Vân Thường, pemburu desa ini.', 30, 20, null],
+        2 => ['Baju Robek', self::HUNTER, self::SEAMSTRESS, 'Temui Tiểu Duyệt.',
+            'Bajumu robek waktu kamu terluka. Sudah kuserahkan ke Tiểu Duyệt untuk ditambal. Pergilah ke tempatnya.',
+            'Bajumu sudah selesai kutambal. Lain kali hati-hati ya.', 40, 20, null],
+        3 => ['Pesan Hati', self::SEAMSTRESS, self::YOUTH, 'Sampaikan pesan ke Chàng Sầu.',
+            'Boleh minta tolong? Sampaikan perasaanku kepada Chàng Sầu. Dia ada di sisi barat desa.',
+            'Benarkah? Tolong sampaikan terima kasihku kepada Tiểu Duyệt.', 40, 30, null],
+        4 => ['Air Penyembuh', self::YOUTH, self::WELL, 'Pergi ke sumur.',
+            'Trưởng Thôn berpesan agar kamu mengambil air di Sumur. Air sumur desa ini bisa memulihkan tenaga.',
+            'Kamu mengisi seember air dengan ember kayu di samping sumur.', 40, 20, null],
+        5 => ['Antar Air', self::WELL, self::CHIEF, 'Bawa air ke Trưởng Thôn.',
+            'Ember sudah penuh. Serahkan air ini kepada Trưởng Thôn.',
+            'Air yang segar. Terima kasih, kesehatanmu tampaknya sudah pulih.', 60, 30, null],
+        6 => ['Latihan Pertama', self::CHIEF, self::CHIEF, 'Kalahkan 3 Kucing Liar di selatan gerbang.',
+            'Sebelum pergi lebih jauh, latih dirimu. Kalahkan 3 Kucing Liar di lapangan selatan gerbang, lalu kembali.',
+            'Bagus sekali. Kamu sudah siap menghadapi dunia.', 120, 80, [1, 'Kucing Liar', 3]],
+    ];
+
+    public function __construct(private Database $db)
+    {
+    }
+
+    /** @return array<int,array{done:int,kills:int}> */
+    private function state(int $actor): array
+    {
+        $out = [];
+        foreach ($this->db->run('SELECT quest_id, done, kills FROM quests WHERE actor_id=?', [$actor]) as $r) {
+            $out[(int)$r['quest_id']] = ['done' => (int)$r['done'], 'kills' => (int)$r['kills']];
+        }
+        return $out;
+    }
+
+    private static function utf(string $s): string
+    {
+        return pack('n', strlen($s)) . $s;
+    }
+
+    private static function condition(int $type, string $data): string
+    {
+        return pack('C3', $type, 0, strlen($data)) . $data;
+    }
+
+    /** Format Mission.fromBytes. */
+    private static function blob(int $id, int $kills): string
+    {
+        [$name, , $target, $summary, $offer, $done, $exp, $silver, $kill] = self::LIST[$id];
+        [$gx, $gy] = Monsters::position($target);
+        $b = pack('n', $id) . self::utf($name) . pack('C', 1) . self::utf($summary) . self::utf($offer)
+            . pack('n2C', 0, World::MAP_ID, $target) . pack('nC2', World::MAP_ID, $gx, $gy)
+            . self::utf($offer) . self::utf($summary) . self::utf($done)
+            . pack('Nn2', $exp, 0, $silver) . pack('C2', 0, 0);   // tanpa hadiah barang
+        if ($id > 1) {                                             // syarat terima: quest sebelumnya selesai
+            $b .= pack('C', 1) . self::condition(9, pack('n', $id - 1) . self::utf(self::LIST[$id - 1][0]));
+        } else {
+            $b .= pack('C', 0);
+        }
+        if ($kill === null) {
+            return $b . pack('C', 0);
+        }
+        [$monster, $label, $need] = $kill;
+        return $b . pack('C', 1) . self::condition(2, pack('n', $monster) . self::utf($label) . pack('C2', $need, min($kills, $need)));
+    }
+
+    /** Blok 4 (bit quest selesai) dan blok 8 (quest yang sedang diambil). */
+    public function writeState(Packet $p, int $actor): void
+    {
+        $bits = [0, 0];
+        $active = [];
+        foreach ($this->state($actor) as $id => $s) {
+            if ($s['done']) {
+                $bits[$id >> 3] |= 1 << ($id & 7);
+            } elseif (isset(self::LIST[$id])) {
+                $active[$id] = $s['kills'];
+            }
+        }
+        World::bytes($p, pack('C*', ...$bits));
+        $p->wByte(count($active));
+        foreach ($active as $id => $kills) {
+            World::bytes($p, self::blob($id, $kills));
+        }
+    }
+
+    /** Balasan 14501: semua quest milik NPC ini; syarat diperiksa klien. */
+    public function offers(int $npc): Packet
+    {
+        $ids = array_keys(array_filter(self::LIST, static fn($q) => $q[1] === $npc));
+        $out = (new Packet(14501))->wByte(count($ids));
+        foreach ($ids as $id) {
+            World::bytes($out, self::blob($id, 0));
+        }
+        return $out->wByte(0)->wByte(0);   // grup monster, monster
+    }
+
+    public function accept(int $actor, int $npc, int $id): Packet
+    {
+        $state = $this->state($actor);
+        if (!isset(self::LIST[$id]) || self::LIST[$id][1] !== $npc || isset($state[$id])
+            || ($id > 1 && empty($state[$id - 1]['done']))) {
+            return (new Packet(14502))->wByte(1)->wStr('Quest belum bisa diambil');
+        }
+        $this->db->run('INSERT INTO quests(actor_id, quest_id) VALUES(?,?)', [$actor, $id]);
+        return (new Packet(14502))->wByte(0)->wByte(0)->wByte(0);
+    }
+
+    public function abandon(int $actor, int $id): Packet
+    {
+        $this->db->run('DELETE FROM quests WHERE actor_id=? AND quest_id=? AND done=0', [$actor, $id]);
+        return (new Packet(14504))->wByte(0)->wByte(0);
+    }
+
+    public function submit(int $actor, int $npc, int $id): Packet
+    {
+        $s = $this->state($actor)[$id] ?? null;
+        $q = self::LIST[$id] ?? null;
+        if (!$q || !$s || $s['done'] || $q[2] !== $npc || ($q[8] && $s['kills'] < $q[8][2])) {
+            return (new Packet(14503))->wByte(1)->wStr('Quest belum selesai');
+        }
+        [, , , , , , $gain, $silver] = $q;
+        $a = $this->db->run('SELECT level, exp FROM actors WHERE id=?', [$actor])->fetch();
+        $level = (int)$a['level'];
+        $exp = (int)$a['exp'] + $gain;
+        $up = 0;
+        while ($level < 60 && $exp >= Stats::expMax($level)) {
+            $exp -= Stats::expMax($level);
+            $level++;
+            $up++;
+        }
+        $this->db->run('UPDATE actors SET level=?, exp=?, money=money+? WHERE id=?', [$level, $exp, $silver, $actor]);
+        $this->db->run('UPDATE quests SET done=1 WHERE actor_id=? AND quest_id=?', [$actor, $id]);
+
+        $out = (new Packet(14503))->wByte(0)->wByte(0)          // hasil, status NPC
+            ->wByte(1)->wShort(0)->wInt(0)->wInt(0)             // tandai selesai, biaya
+            ->wInt(0)->wInt($silver)->wInt($gain)->wByte($up);
+        if ($up) {
+            $out->wInt($exp)->wInt(Stats::expMax($level))->wShort(0)->wByte(0);
+        }
+        return $out->wInt(0)->wByte(0)                          // magic exp, magic level
+            ->wByte(0)->wByte(0)->wByte(0)                      // pet, barang hilang, barang baru
+            ->wByte(0)->wByte(0);                               // kota, hadiah khusus
+    }
+
+    /** Catat monster yang dikalahkan untuk quest berburu. */
+    public function killed(int $actor, int $monster, int $count): void
+    {
+        foreach (self::LIST as $id => $q) {
+            if ($q[8] && $q[8][0] === $monster) {
+                $this->db->run('UPDATE quests SET kills=kills+? WHERE actor_id=? AND quest_id=? AND done=0', [$count, $actor, $id]);
+            }
+        }
+    }
+}
