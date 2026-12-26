@@ -50,7 +50,7 @@ final class Monsters
         10 => [World::VILLAGE, 'Penjaga Sumur', 701, 17, 9, 0, 'Air sumur desa ini jernih sekali.'],
         11 => [World::VILLAGE, 'Pedagang', 901, 20, 14, 2, 'Silakan lihat ramuan saya.'],
         12 => [World::VILLAGE, 'Hiên Tỷ', 901, 4, 31, 3, 'Mau meninggalkan desa? Aku bisa mengantarmu.'],
-        13 => [World::VILLAGE, 'Đông Hải', 701, 19, 17, 0, 'Akulah Đông Hải yang tersohor!'],
+        13 => [World::VILLAGE, 'Đông Hải', 701, 15, 15, 0, 'Akulah Đông Hải yang tersohor!'],
         20 => [World::GATE, 'Quân Ca', 701, 13, 23, 0, 'Bertahanlah, musuh masih banyak.'],
         21 => [World::GATE, 'Trân Ni', 901, 16, 28, 0, 'Kapakku sudah siap!'],
         22 => [World::GATE, 'Pedagang', 901, 18, 24, 2, 'Ramuan untuk para pejuang.'],
