@@ -1,0 +1,238 @@
+//! Quest: tawaran, syarat, buruan, hadiah, dan penunjuk jalan (auto-track).
+use crate::{Core, data::Quest, db::{self, Actor}, gear, items, monsters, packet::Out, skills, stats, world};
+use anyhow::Result;
+use indexmap::IndexMap;
+use std::collections::HashMap;
+
+const SIGN_SUBMIT: i64 = 1;
+const SIGN_DOING: i64 = 2;
+const SIGN_AVAILABLE: i64 = 3;
+const SHOW_GUIDE: i64 = 256;
+const GUIDE_MISSION: i64 = 8192;
+
+#[derive(Clone, Copy)]
+struct Progress { done: bool, kills: [i64; 3] }
+type State = IndexMap<i64, Progress>;
+
+fn open_to(q: &Quest, east: bool) -> bool {
+    q.faction != if east { 1 } else { 2 }
+}
+fn hunted(q: &Quest, kills: [i64; 3]) -> bool {
+    q.hunts.iter().zip(kills).all(|(h, k)| k >= h.count)
+}
+fn ready(state: &State, q: &Quest) -> bool {
+    q.prev == 0 || state.get(&q.prev).is_some_and(|s| s.done)
+}
+fn condition(b: &mut Out, kind: i64, fill: impl FnOnce(&mut Out)) {
+    let mut data = Out::default();
+    fill(&mut data);
+    b.b(kind).b(0).b(data.buf.len() as i64).raw(&data.buf);
+}
+
+impl Core<'_> {
+    /// Quest faksi lain (data lama) diabaikan.
+    fn quest_state(self, a: &Actor) -> Result<State> {
+        let rows = db::list(self.db, "SELECT quest_id, done, kills, kills2, kills3 FROM quests WHERE actor_id=? ORDER BY quest_id", [a.id],
+            |r| Ok((r.get::<_, i64>(0)?, Progress { done: r.get::<_, i64>(1)? != 0, kills: [r.get(2)?, r.get(3)?, r.get(4)?] })))?;
+        Ok(rows.into_iter().filter(|(id, _)| self.data.quest.get(id).is_some_and(|q| open_to(q, a.east()))).collect())
+    }
+    /// ID semua barang hadiah quest untuk kelas ini.
+    fn quest_gifts(self, q: &Quest, job: i64) -> Vec<i64> {
+        [q.item].iter().chain(&q.gear).copied().filter(|g| *g != 0 && self.data.goods.contains_key(g) && self.data.equip.get(g).is_none_or(|e| gear::fits(e, job))).collect()
+    }
+    /// ID NPC => tanda (0 = tanpa tanda), urut menurut daftar NPC.
+    fn signs(self, a: &Actor) -> Result<IndexMap<i64, i64>> {
+        let state = self.quest_state(a)?;
+        let mut signs: IndexMap<i64, i64> = self.data.people().map(|id| (id, 0)).collect();
+        let rank = |sign: i64| match sign { SIGN_SUBMIT => 3, SIGN_AVAILABLE => 2, SIGN_DOING => 1, _ => 0 };
+        let mut mark = |npc: i64, sign: i64| {
+            if let Some(now) = signs.get_mut(&npc).filter(|now| rank(sign) > rank(**now)) {
+                *now = sign;
+            }
+        };
+        for (id, q) in &self.data.quest {
+            match state.get(id) {
+                None if a.level >= q.level && open_to(q, a.east()) && ready(&state, q) => mark(q.giver, SIGN_AVAILABLE),
+                Some(s) if !s.done => mark(q.target, if hunted(q, s.kills) { SIGN_SUBMIT } else { SIGN_DOING }),
+                _ => {}
+            }
+        }
+        Ok(signs)
+    }
+    pub fn sign_map(self, a: &Actor) -> Result<HashMap<i64, i64>> {
+        Ok(self.signs(a)?.into_iter().collect())
+    }
+    /// Karakter baru: tutorial klien aktif sampai quest pertama diambil.
+    pub fn is_newbie(self, a: &Actor) -> Result<bool> {
+        Ok(!self.quest_state(a)?.contains_key(&1))
+    }
+    pub fn write_signs(self, p: &mut Out, a: &Actor) -> Result<()> {
+        let signs = self.signs(a)?;
+        p.b(signs.len() as i64);
+        for (npc, sign) in signs {
+            p.b(npc).b(sign);
+        }
+        Ok(())
+    }
+
+    /// Format Mission.fromBytes.
+    fn quest_bytes(self, id: i64, q: &Quest, a: &Actor, kills: [i64; 3]) -> Vec<u8> {
+        let (map, x, y) = self.data.npc.get(&q.target).map_or((1, 0, 0), |n| (n.map, n.x, n.y));
+        let mut b = Out::default();
+        b.s(id).utf(&q.title).b(1).utf(&q.summary).utf(&q.offer).s(SHOW_GUIDE | if id == 1 { GUIDE_MISSION } else { 0 }).s(map).b(q.target).s(map).b(x).b(y)
+            .utf(&q.offer).utf(&q.summary).utf(&q.done).i(self.data.high_exp(q.exp, a.level)).s(0).s(q.silver);
+        let gifts = self.quest_gifts(q, a.job); // hadiah barang; tidak ada barang pilihan
+        b.b(gifts.len() as i64);
+        for id in gifts {
+            let g = &self.data.goods[&id];
+            b.s(id).b(1).utf(&g.name).b(g.icon).b(g.grade);
+        }
+        b.b(0);
+        // syarat terima: quest sebelumnya selesai, level cukup
+        b.b((q.prev != 0) as i64 + (q.level > 1) as i64);
+        if q.prev != 0 {
+            condition(&mut b, 9, |c| { c.s(q.prev).utf(self.data.quest.get(&q.prev).map_or("?", |p| &p.title)); });
+        }
+        if q.level > 1 {
+            condition(&mut b, 1, |c| { c.b(q.level); });
+        }
+        b.b(q.hunts.len() as i64);
+        for (h, k) in q.hunts.iter().zip(kills) {
+            condition(&mut b, 2, |c| { c.s(h.monster).utf(&h.name).b(h.count).b(k.min(h.count)); });
+        }
+        b.buf
+    }
+    /// Blok 4 (bit quest selesai) dan blok 8 (quest yang sedang diambil).
+    pub fn write_quests(self, p: &mut Out, a: &Actor) -> Result<()> {
+        let state = self.quest_state(a)?;
+        let mut bits = [0u8; 32]; // ID quest maksimum 255
+        for id in state.iter().filter(|(_, s)| s.done).map(|(id, _)| *id as usize) {
+            if let Some(byte) = bits.get_mut(id >> 3) {
+                *byte |= 1 << (id & 7);
+            }
+        }
+        p.block(&bits);
+        let active: Vec<_> = state.iter().filter(|(_, s)| !s.done).collect();
+        p.b(active.len() as i64);
+        for (id, s) in active {
+            p.block(&self.quest_bytes(*id, &self.data.quest[id], a, s.kills));
+        }
+        Ok(())
+    }
+    /// Balasan 14501: semua quest milik NPC ini; syarat diperiksa klien.
+    pub fn quest_offers(self, a: &Actor, npc: i64) -> Result<Out> {
+        let mut list: Vec<_> = self.data.quest.iter().filter(|(_, q)| q.giver == npc && open_to(q, a.east())).collect();
+        if list.len() > 8 { // NPC dengan banyak quest: kirim yang bisa diambil saja
+            let state = self.quest_state(a)?;
+            list.retain(|(id, q)| !state.get(*id).is_some_and(|s| s.done) && ready(&state, q) && a.level >= q.level);
+        }
+        let mut out = Out::new(14501);
+        out.b(list.len() as i64);
+        for (id, q) in list {
+            out.block(&self.quest_bytes(*id, q, a, [0; 3]));
+        }
+        out.b(0).b(0); // grup monster, monster
+        Ok(out)
+    }
+    pub fn accept_quest(self, a: &Actor, npc: i64, id: i64) -> Result<Out> {
+        let state = self.quest_state(a)?;
+        let able = self.data.quest.get(&id).is_some_and(|q| q.giver == npc && !state.contains_key(&id) && a.level >= q.level && open_to(q, a.east()) && ready(&state, q));
+        if !able {
+            return Ok(Out::refuse(14502, 1, "Quest belum bisa diambil"));
+        }
+        db::run(self.db, "INSERT INTO quests(actor_id, quest_id) VALUES(?,?)", [a.id, id])?;
+        let mut out = Out::new(14502);
+        out.b(0);
+        self.write_signs(&mut out, a)?;
+        out.b(0);
+        Ok(out)
+    }
+    pub fn abandon_quest(self, a: &Actor, id: i64) -> Result<Out> {
+        db::run(self.db, "DELETE FROM quests WHERE actor_id=? AND quest_id=? AND done=0", [a.id, id])?;
+        let mut out = Out::new(14504);
+        out.b(0);
+        self.write_signs(&mut out, a)?;
+        Ok(out)
+    }
+    pub fn submit_quest(self, a: &Actor, npc: i64, id: i64) -> Result<Out> {
+        let progress = self.quest_state(a)?.get(&id).copied();
+        let (Some(q), Some(_)) = (self.data.quest.get(&id), progress.filter(|s| !s.done && self.data.quest.get(&id).is_some_and(|q| q.target == npc && hunted(q, s.kills)))) else {
+            return Ok(Out::refuse(14503, 1, "Quest belum selesai"));
+        };
+        let gifts = self.quest_gifts(q, a.job);
+        if self.free_count(a.id)? < gifts.len() as i64 {
+            return Ok(Out::refuse(14503, 1, format!("Tas penuh, kosongkan {} tempat dulu", gifts.len())));
+        }
+        let gain = self.data.high_exp(q.exp, a.level);
+        let (level, exp, up) = stats::grow(a.level, a.exp + gain, stats::MAX_LEVEL);
+        let change = self.db.unchecked_transaction()?;
+        for gift in &gifts {
+            self.add(a.id, *gift, 1)?;
+        }
+        db::run(self.db, "UPDATE actors SET level=?, exp=?, money=money+? WHERE id=?", [level, exp, q.silver, a.id])?;
+        db::run(self.db, "UPDATE quests SET done=1 WHERE actor_id=? AND quest_id=?", [a.id, id])?;
+        change.commit()?;
+
+        let mut out = Out::new(14503);
+        out.b(0);
+        self.write_signs(&mut out, &Actor { level, ..a.clone() })?;
+        out.b(1).s(0).i(0).i(0) // tandai selesai, biaya
+            .i(0).i(q.silver).i(gain).b(up);
+        write_level_up(&mut out, level, exp, up);
+        out.i(0).b(0) // magic exp, magic level
+            .b(0).b(0).b(gifts.len() as i64); // pet, barang hilang, barang baru
+        for gift in gifts {
+            items::write_gift(&mut out, self.data, gift);
+        }
+        out.b(0).b(0); // kota, hadiah khusus
+        Ok(out)
+    }
+
+    /// Balasan auto-track (10518): langkah lewat portal (bila beda peta) lalu titik akhir.
+    /// mode 1 = ke NPC tertentu, 2 = ke tujuan quest.
+    pub fn route(self, a: &Actor, mode: i64, arg: i64, mut npc: i64) -> Result<Out> {
+        let mut goal = None;
+        if mode == 2 && let Some(q) = self.data.quest.get(&arg) {
+            let state = self.quest_state(a)?.get(&arg).copied();
+            npc = if state.is_none() { q.giver } else { q.target };
+            if let Some(s) = state.filter(|s| !s.done) {
+                // masih berburu?
+                goal = q.hunts.iter().zip(s.kills).find(|(h, k)| *k < h.count).and_then(|(h, _)| self.hunting_ground(h.monster, a));
+            }
+        }
+        let goal = goal.or_else(|| self.data.npc.get(&npc).filter(|n| n.kind == 0).map(|n| (n.map, n.x, n.y)));
+        let Some((hops, (_, x, y))) = goal.and_then(|g| Some((monsters::path(self.data, a.map, g.0, a.east())?, g))) else {
+            return Ok(Out::fail(10518, "Tujuan tidak ditemukan"));
+        };
+        let mut out = Out::new(10518);
+        out.b(0).b(hops.len() as i64);
+        for h in hops {
+            out.b(h.gx).b(h.gy).s(h.map).b(h.x).b(h.y);
+        }
+        out.b(x).b(y);
+        Ok(out)
+    }
+    /// Tempat berburu: peta sekarang diutamakan, lalu yang bisa didatangi.
+    fn hunting_ground(self, monster: i64, a: &Actor) -> Option<(i64, i64, i64)> {
+        [a.map].into_iter().chain(world::NAMES.iter().rev().map(|n| n.0)).chain(self.data.open_dungeons().map(|d| d.0))
+            .filter(|map| world::allowed(*map, a.east()))
+            .find_map(|map| monsters::spawn_of(self.data, map, monster).map(|(x, y)| (map, x, y)))
+    }
+    /// Catat monster yang dikalahkan untuk quest berburu.
+    pub fn killed(self, actor: i64, monster: i64, count: i64) -> Result<()> {
+        for (id, q) in &self.data.quest {
+            if let Some(i) = q.hunts.iter().position(|h| h.monster == monster).filter(|i| *i < 3) {
+                let column = ["kills", "kills2", "kills3"][i];
+                db::run(self.db, &format!("UPDATE quests SET {column}={column}+? WHERE actor_id=? AND quest_id=? AND done=0"), [count, actor, *id])?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Blok naik level di balasan battle dan quest; tidak ditulis bila tidak naik.
+pub fn write_level_up(out: &mut Out, level: i64, exp: i64, up: i64) {
+    if up > 0 {
+        out.i(exp).i(stats::exp_max(level)).s(up * skills::SP_PER_LEVEL).b(up * stats::POINTS_PER_LEVEL);
+    }
+}

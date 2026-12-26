@@ -8,3 +8,4 @@ PVTK_private.apk
 node_modules/
 gambar-pvtk.json
 __pycache__/
+backend/target/

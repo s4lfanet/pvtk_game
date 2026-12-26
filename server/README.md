@@ -1,7 +1,8 @@
-# PVTK private server (tahap 5)
+# PVTK private server
 
-Kebutuhan VPS: Ubuntu 22.04+ atau Debian 12+, port TCP 30000.
-Kebutuhan: PHP 8.1+ CLI dengan `mbstring` dan `pdo_sqlite`.
+> Server sekarang ditulis dalam Rust, lihat `../backend/README.md`. Catatan di bawah tentang isi permainan tetap berlaku; nama berkas `src/*.php` merujuk ke versi lama.
+
+Kebutuhan VPS: Linux x86_64 dengan systemd (Ubuntu atau Debian), port TCP 30000.
 
     PVTK_IP=192.168.1.10 php server.php
     php tests/smoke.php
@@ -9,7 +10,7 @@ Kebutuhan: PHP 8.1+ CLI dengan `mbstring` dan `pdo_sqlite`.
 
 ## Pasang di VPS
     sudo ./install.sh <IP-atau-domain-VPS>
-    cd /opt/pvtk && sudo -u pvtk PVTK_DB=/var/lib/pvtk/pvtk.sqlite php adduser.php namateman
+    sudo pvtk-akun namateman
 
 Buka juga TCP 30000 di firewall penyedia VPS. Registrasi dari game ditutup secara default.
 

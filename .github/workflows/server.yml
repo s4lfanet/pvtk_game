@@ -1,0 +1,45 @@
+name: Bangun server
+
+on:
+  push:
+    branches: [main]
+    paths: ['backend/**', 'server/admin/web/**', '.github/workflows/server.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write   # membuat rilis
+
+concurrency: server
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Uji dan bangun
+        run: |
+          sudo apt-get update && sudo apt-get install -y musl-tools
+          rustup toolchain install stable --profile minimal && rustup default stable
+          rustup target add x86_64-unknown-linux-musl
+          cd backend
+          cargo test --locked --release --target x86_64-unknown-linux-musl
+          cargo build --locked --release --target x86_64-unknown-linux-musl
+      - name: Uji dengan server hidup
+        run: |
+          B=$PWD/backend/target/x86_64-unknown-linux-musl/release/pvtk-server
+          mkdir data && export PVTK_DB=$PWD/data/t.sqlite PVTK_IP=127.0.0.1 PVTK_PANEL_LOCAL=38090
+          PVTK_OPEN_REGISTER=1 $B > data/log & sleep 1
+          (cd server && php tests/smoke.php | tail -3 && php tests/multi.php) ; kill %1
+          PW=$($B password-panel --baru | sed -n 's/.*admin: //p'); $B > data/log2 & sleep 1
+          (cd server && php tests/admin.php "$PW" | tail -3); kill %2
+        shell: bash -eo pipefail {0}
+      - name: Rilis (satu kali tiap versi)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(sed -n 's/^version = "\(.*\)"/\1/p' backend/Cargo.toml | head -1)
+          if gh release view "server-v$V" >/dev/null 2>&1; then echo "Versi $V sudah dirilis; naikkan version di backend/Cargo.toml untuk rilis baru."; exit 0; fi
+          cd backend/target/x86_64-unknown-linux-musl/release
+          sha256sum pvtk-server > pvtk-server.sha256
+          gh release create "server-v$V" pvtk-server pvtk-server.sha256 --target "$GITHUB_SHA" --title "Server $V" --notes "Program server PVTK untuk Linux x86_64. Dipasang lewat server/install.sh."

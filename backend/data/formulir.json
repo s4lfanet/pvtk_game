@@ -1,0 +1,131 @@
+{
+ "halaman": [
+  {"jenis":"item","judul":"Barang","tentang":"Ramuan dan telur pet.","nomor_baru":[1000,1999],"kolom":[
+    {"nama":"Nama","tipe":"text","pilihan":null,"dari":null,"gambar":null,"min":null,"maks":40,"petunjuk":null},
+    {"nama":"Keterangan","tipe":"text","pilihan":null,"dari":null,"gambar":null,"min":null,"maks":120,"petunjuk":null},
+    {"nama":"Nomor ikon","tipe":"int","pilihan":null,"dari":null,"gambar":"ikon","min":0,"maks":255,"petunjuk":null},
+    {"nama":"Harga (silver)","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":1000000,"petunjuk":null},
+    {"nama":"Efek saat dipakai","tipe":"select","pilihan":[[49,"Memulihkan HP"],[51,"Memulihkan MP"],[109,"Menetaskan pet"],[118,"Menambah EXP pet"],[0,"Khusus (batu pet)"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
+    {"nama":"Nilai efek","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":30000,"petunjuk":"Jumlah HP, MP, atau EXP. Untuk telur: nomor di halaman Jenis pet."},
+    {"nama":"Kualitas","tipe":"select","pilihan":[[0,"Biasa"],[1,"Bagus"],[2,"Langka"],[3,"Epik"],[4,"Legenda"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
+    {"nama":"Tumpukan maksimum","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":1,"maks":99,"petunjuk":null},
+    {"nama":"Dijual di desa","tipe":"select","pilihan":[[0,"Tidak"],[1,"Pedagang ramuan"],[4,"Pedagang pet"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null}
+  ]},
+  {"jenis":"equip","judul":"Perlengkapan","tentang":"Senjata, baju, cincin, dan tunggangan.","nomor_baru":[46000,46999],"kolom":[
+    {"nama":"Nama","tipe":"text","pilihan":null,"dari":null,"gambar":null,"min":null,"maks":40,"petunjuk":null},
+    {"nama":"Jenis","tipe":"select","pilihan":[[0,"Topi"],[1,"Baju"],[2,"Celana"],[3,"Pelindung bahu"],[4,"Sabuk"],[6,"Sepatu"],[7,"Sarung tangan"],[9,"Cincin"],[11,"Tunggangan"],[13,"Pedang satu tangan"],[14,"Pedang dua tangan"],[15,"Golok satu tangan"],[16,"Golok dua tangan"],[19,"Tongkat"],[20,"Tombak"],[21,"Panah silang ringan"],[22,"Panah silang berat"],[23,"Busur"],[5,"Jubah punggung"],[10,"Jimat"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
+    {"nama":"Level minimum","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":1,"maks":100,"petunjuk":null},
+    {"nama":"Kualitas","tipe":"select","pilihan":[[0,"Biasa"],[1,"Bagus"],[2,"Langka"],[3,"Epik"],[4,"Legenda"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
+    {"nama":"Kelas","tipe":"select","pilihan":[[0,"Semua"],[1,"Swordsman"],[2,"Taoist"],[3,"Warrior"],[4,"Mage"],[5,"Taoist dan Mage"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
+    {"nama":"Harga (silver)","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":1000000,"petunjuk":null},
+    {"nama":"Dijual di desa","tipe":"select","pilihan":[[0,"Tidak"],[1,"Ya"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
+    {"nama":"Serangan minimum","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":30000,"petunjuk":"Hanya untuk senjata."},
+    {"nama":"Serangan maksimum","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":30000,"petunjuk":null},
+    {"nama":"Tahan tebas","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":30000,"petunjuk":null},
+    {"nama":"Tahan tusuk","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":30000,"petunjuk":null},
+    {"nama":"Tahan sihir","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":30000,"petunjuk":null},
+    {"nama":"Bonus 1","tipe":"select","pilihan":[[0,"Tidak ada"],[1,"STR"],[3,"CON"],[5,"AGI"],[7,"INT"],[9,"WIS"],[11,"HP maksimum"],[13,"MP maksimum"],[57,"Kritis"],[67,"Tangkis"],[70,"Perisai mana"],[111,"Kecepatan jalan"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
+    {"nama":"Nilai bonus 1","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":30000,"petunjuk":null},
+    {"nama":"Bonus 2","tipe":"select","pilihan":[[0,"Tidak ada"],[1,"STR"],[3,"CON"],[5,"AGI"],[7,"INT"],[9,"WIS"],[11,"HP maksimum"],[13,"MP maksimum"],[57,"Kritis"],[67,"Tangkis"],[70,"Perisai mana"],[111,"Kecepatan jalan"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
+    {"nama":"Nilai bonus 2","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":30000,"petunjuk":null},
+    {"nama":"Nomor gambar","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":30000,"petunjuk":"0 = tidak mengubah penampilan. Contek dari perlengkapan lain yang sejenis."},
+    {"nama":"Nomor ikon","tipe":"int","pilihan":null,"dari":null,"gambar":"ikon","min":0,"maks":255,"petunjuk":null}
+  ]},
+  {"jenis":"monster","judul":"Monster","tentang":"Kekuatan dan hadiah tiap monster. Supaya muncul, buat kelompoknya lalu taruh di peta atau dungeon.","nomor_baru":[200,899],"kolom":[
+    {"nama":"Nama","tipe":"text","pilihan":null,"dari":null,"gambar":null,"min":null,"maks":40,"petunjuk":null},
+    {"nama":"Penampilan","tipe":"select","pilihan":[[500,"Anjing"],[501,"Pelayan pink"],[502,"Naga tanah"],[503,"Elang"],[504,"Iblis api"],[505,"Panda"],[506,"Peri hijau"],[507,"Peri merah"],[508,"Pemukul berhelm"],[509,"Tengkorak emas"],[510,"Raja tengkorak"],[511,"Gadis kucing"],[512,"Naga tanah bertanduk"],[513,"Gadis kelinci"],[514,"Bandit golok"],[515,"Pelayan sapu"],[516,"Burung api"],[517,"Panda bertopi"],[518,"Iblis bertanduk"],[519,"Peri hutan"],[520,"Valkyrie"],[525,"Jin biru"],[526,"Pedang hidup"],[527,"Serigala putih"],[528,"Naga air"],[529,"Wanita ular"],[530,"Wanita ular berpedang"],[531,"Kera api"],[532,"Singa biru"],[533,"Rubah ekor sembilan"],[534,"Labu"],[535,"Serigala mesin"],[536,"Penyihir api"],[537,"Bola api"],[539,"Iblis bersayap"],[540,"Golem lava"],[541,"Beruang"],[542,"Robot putih"],[543,"Ksatria kuda"],[545,"Domba hitam"],[547,"Gorila api"],[-7,"Manusia: 偷袭的箭手 Pemanah"],[-8,"Manusia: 魔教枪兵 Prajurit Tombak"],[-9,"Manusia: 围攻的教众 Pengepung"],[-33,"Manusia: 邪灵使者 Xieling Shizhe"],[-34,"Manusia: 邪灵刺客 Xieling Cike"],[-40,"Manusia: 魔枪兵 Mo Qiangbing"],[-41,"Manusia: 魔刀兵 Mo Daobing"],[-42,"Manusia: 魔弓手 Mo Gongshou"],[-43,"Manusia: 魔道士 Mo Daoshi"],[-44,"Manusia: 魔屠夫 Mo Tufu"],[-45,"Manusia: 红衣刀客 Hongyi Daoke"],[-46,"Manusia: 白衣刀客 Baiyi Daoke"],[-47,"Manusia: Zhi Tianxiao"],[-48,"Manusia: 妖刀手 Yao Daoshou"],[-49,"Manusia: 魔将 Mo Jiang"]],"dari":null,"gambar":"makhluk","min":null,"maks":null,"petunjuk":null},
+    {"nama":"Level","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":1,"maks":100,"petunjuk":null},
+    {"nama":"HP","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":1,"maks":1000000,"petunjuk":null},
+    {"nama":"Serangan minimum","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":1,"maks":30000,"petunjuk":null},
+    {"nama":"Serangan maksimum","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":1,"maks":30000,"petunjuk":null},
+    {"nama":"EXP","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":1000000,"petunjuk":null},
+    {"nama":"Silver","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":1000000,"petunjuk":null},
+    {"nama":"Barang jatuhan","tipe":"select","pilihan":[[0,"Tidak ada"],[-1,"Perlengkapan acak sesuai kelas pemain"]],"dari":"goods","gambar":"barang","min":null,"maks":null,"petunjuk":null},
+    {"nama":"Peluang jatuh %","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":100,"petunjuk":null}
+  ]},
+  {"jenis":"group","judul":"Kelompok","tentang":"Berapa monster dalam satu pertarungan, dan siapa yang membantu pemain.","nomor_baru":[200,899],"kolom":[
+    {"nama":"Monster","tipe":"select","pilihan":[],"dari":"monster","gambar":"monster","min":null,"maks":null,"petunjuk":null},
+    {"nama":"Jumlah sekaligus","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":1,"maks":5,"petunjuk":null},
+    {"nama":"Pembantu pemain","tipe":"select","pilihan":[[0,"Tidak ada"],[22,"珍妮 Zhenni (Lv 11)"],[23,"紫嫣 Ziyan (Lv 11)"],[21,"紫嫣 Ziyan (Lv 6)"],[20,"珍妮 Zhenni (Lv 8)"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null}
+  ]},
+  {"jenis":"spawn","judul":"Peta","tentang":"Letak monster di tiap peta.","nomor_baru":null,"kolom":[
+    {"nama":"Kelompok monster di peta ini","tipe":"spawns","pilihan":[],"dari":"group","gambar":"group","min":null,"maks":null,"petunjuk":null}
+  ]},
+  {"jenis":"dungeon","judul":"Dungeon","tentang":"Dimasuki lewat Penjaga Kota di desa.","nomor_baru":[100,139],"kolom":[
+    {"nama":"Nama","tipe":"text","pilihan":null,"dari":null,"gambar":null,"min":null,"maks":40,"petunjuk":null},
+    {"nama":"Level minimum","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":1,"maks":60,"petunjuk":null},
+    {"nama":"Jatah masuk per hari","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":99,"petunjuk":"0 = tidak dibatasi."},
+    {"nama":"Bonus EXP battle %","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":1000,"petunjuk":null},
+    {"nama":"Bentuk peta","tipe":"select","pilihan":[[1,"世界村 Shijie Cun"],[2,"村口 Cunkou"],[3,"迎客殿 Yingke Dian"],[4,"神剑广场 Shenjian Guangchang"],[5,"枫树林 Fengshu Lin"]],"dari":null,"gambar":"peta","min":null,"maks":null,"petunjuk":null},
+    {"nama":"Dibuka","tipe":"select","pilihan":[[0,"Tidak"],[1,"Ya"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
+    {"nama":"Monster di dalamnya","tipe":"spawns","pilihan":[],"dari":"group","gambar":"group","min":null,"maks":null,"petunjuk":null}
+  ]},
+  {"jenis":"quest","judul":"Quest","tentang":"Cerita, buruan, hadiah, dan urutan quest.","nomor_baru":[40,149],"kolom":[
+    {"nama":"Judul","tipe":"text","pilihan":null,"dari":null,"gambar":null,"min":null,"maks":40,"petunjuk":null},
+    {"nama":"NPC pemberi","tipe":"select","pilihan":[],"dari":"npc","gambar":"npc","min":null,"maks":null,"petunjuk":null},
+    {"nama":"NPC tujuan","tipe":"select","pilihan":[],"dari":"npc","gambar":"npc","min":null,"maks":null,"petunjuk":null},
+    {"nama":"Ringkasan","tipe":"text","pilihan":null,"dari":null,"gambar":null,"min":null,"maks":120,"petunjuk":null},
+    {"nama":"Kalimat tawaran","tipe":"long","pilihan":null,"dari":null,"gambar":null,"min":null,"maks":400,"petunjuk":"{1} diganti nama pemain."},
+    {"nama":"Kalimat selesai","tipe":"long","pilihan":null,"dari":null,"gambar":null,"min":null,"maks":400,"petunjuk":null},
+    {"nama":"EXP","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":1000000,"petunjuk":null},
+    {"nama":"Silver","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":30000,"petunjuk":null},
+    {"nama":"Buruan","tipe":"hunts","pilihan":[],"dari":"monster","gambar":"monster","min":null,"maks":null,"petunjuk":null},
+    {"nama":"Hadiah barang","tipe":"select","pilihan":[[0,"Tidak ada"]],"dari":"item","gambar":"barang","min":null,"maks":null,"petunjuk":null},
+    {"nama":"Terbuka setelah quest","tipe":"select","pilihan":[[0,"Langsung terbuka"]],"dari":"quest","gambar":"quest","min":null,"maks":null,"petunjuk":null},
+    {"nama":"Faksi","tipe":"select","pilihan":[[0,"Semua"],[1,"Barat (Warrior, Mage)"],[2,"Timur (Swordsman, Taoist)"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
+    {"nama":"Hadiah perlengkapan","tipe":"gears","pilihan":[],"dari":"equip","gambar":"barang","min":null,"maks":5,"petunjuk":null},
+    {"nama":"Level minimum","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":1,"maks":60,"petunjuk":null}
+  ]},
+  {"jenis":"skill","judul":"Skill","tentang":"Skill yang diajarkan guru di desa.","nomor_baru":[1000,1499],"kolom":[
+    {"nama":"Nama","tipe":"text","pilihan":null,"dari":null,"gambar":null,"min":null,"maks":40,"petunjuk":null},
+    {"nama":"Keterangan","tipe":"text","pilihan":null,"dari":null,"gambar":null,"min":null,"maks":120,"petunjuk":null},
+    {"nama":"Level karakter minimum","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":1,"maks":100,"petunjuk":null},
+    {"nama":"Efek","tipe":"select","pilihan":[[1,"STR"],[3,"CON"],[5,"AGI"],[7,"INT"],[9,"WIS"],[12,"HP maksimum %"],[14,"MP maksimum %"],[25,"Menghindar %"],[27,"Kritis %"],[13,"MP maksimum"],[31,"Tahan tebas %"],[32,"Tahan tusuk %"],[33,"Tahan sihir %"],[53,"Kecepatan"],[54,"Akurasi"],[56,"Akurasi sihir"],[64,"Ketahanan status"],[67,"Tangkis"],[133,"Kerusakan pedang %"],[134,"Kerusakan golok %"],[135,"Kerusakan senjata berat %"],[137,"Kerusakan tongkat %"],[28,"Serangan tebas %"],[29,"Serangan tusuk %"],[30,"Serangan sihir %"],[49,"Memulihkan HP"],[81,"Kerusakan"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
+    {"nama":"Nilai di level 1","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":1,"maks":3000,"petunjuk":null},
+    {"nama":"Tambahan tiap level","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":3000,"petunjuk":null},
+    {"nama":"Serangan","tipe":"attack","pilihan":null,"dari":null,"gambar":"efek","min":null,"maks":null,"petunjuk":null},
+    {"nama":"Kelas","tipe":"select","pilihan":[[1,"Swordsman"],[2,"Taoist"],[3,"Warrior"],[4,"Mage"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null}
+  ]},
+  {"jenis":"pet","judul":"Jenis pet","tentang":"Supaya bisa didapat pemain, buat juga telurnya di halaman Barang.","nomor_baru":[100,199],"kolom":[
+    {"nama":"Nama","tipe":"text","pilihan":null,"dari":null,"gambar":null,"min":null,"maks":40,"petunjuk":null},
+    {"nama":"Penampilan","tipe":"select","pilihan":[[1,"Anjing"],[2,"Pelayan pink"],[3,"Naga tanah"],[4,"Elang"],[5,"Iblis api"],[6,"Panda"],[7,"Peri hijau"],[8,"Peri merah"],[9,"Pemukul berhelm"],[10,"Tengkorak emas"],[11,"Raja tengkorak"],[12,"Gadis kucing"],[13,"Naga tanah bertanduk"],[14,"Gadis kelinci"],[15,"Bandit golok"],[16,"Pelayan sapu"],[17,"Burung api"],[18,"Panda bertopi"],[19,"Iblis bertanduk"],[20,"Peri hutan"],[21,"Valkyrie"],[26,"Jin biru"],[27,"Pedang hidup"],[28,"Serigala putih"],[29,"Naga air"],[30,"Wanita ular"],[31,"Wanita ular berpedang"],[32,"Kera api"],[33,"Singa biru"],[34,"Rubah ekor sembilan"],[35,"Labu"],[36,"Serigala mesin"],[37,"Penyihir api"],[38,"Bola api"],[40,"Iblis bersayap"],[41,"Golem lava"],[42,"Beruang"],[43,"Robot putih"],[44,"Ksatria kuda"],[46,"Domba hitam"],[48,"Gorila api"]],"dari":null,"gambar":"pet","min":null,"maks":null,"petunjuk":null},
+    {"nama":"Nomor ikon","tipe":"int","pilihan":null,"dari":null,"gambar":"ikon","min":0,"maks":255,"petunjuk":null},
+    {"nama":"Kualitas","tipe":"select","pilihan":[[0,"Biasa"],[1,"Bagus"],[2,"Langka"],[3,"Epik"],[4,"Legenda"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
+    {"nama":"Sifat","tipe":"select","pilihan":[[7,"Bijak"],[8,"Gagah"],[9,"Lincah"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
+    {"nama":"Serangan biasa","tipe":"select","pilihan":[[0,"Tebas"],[2,"Tusuk"],[4,"Sihir"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
+    {"nama":"STR awal","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":1000,"petunjuk":null},
+    {"nama":"CON awal","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":1000,"petunjuk":null},
+    {"nama":"AGI awal","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":1000,"petunjuk":null},
+    {"nama":"INT awal","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":1000,"petunjuk":null},
+    {"nama":"WIS awal","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":1000,"petunjuk":null},
+    {"nama":"STR tiap level","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":100,"petunjuk":null},
+    {"nama":"CON tiap level","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":100,"petunjuk":null},
+    {"nama":"AGI tiap level","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":100,"petunjuk":null},
+    {"nama":"INT tiap level","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":100,"petunjuk":null},
+    {"nama":"WIS tiap level","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":100,"petunjuk":null},
+    {"nama":"Skill khas","tipe":"gears","pilihan":[],"dari":"petskill","gambar":"petskill","min":null,"maks":3,"petunjuk":null}
+  ]},
+  {"jenis":"petskill","judul":"Skill pet","tentang":"Skill menyerang dan menyembuhkan dipakai otomatis tiap ronde.","nomor_baru":[5600,5699],"kolom":[
+    {"nama":"Nama","tipe":"text","pilihan":null,"dari":null,"gambar":null,"min":null,"maks":40,"petunjuk":null},
+    {"nama":"Keterangan","tipe":"text","pilihan":null,"dari":null,"gambar":null,"min":null,"maks":120,"petunjuk":null},
+    {"nama":"Level pet minimum","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":1,"maks":60,"petunjuk":null},
+    {"nama":"Efek","tipe":"select","pilihan":[[1,"STR"],[3,"CON"],[5,"AGI"],[7,"INT"],[9,"WIS"],[12,"HP maksimum %"],[14,"MP maksimum %"],[25,"Menghindar %"],[27,"Kritis %"],[13,"MP maksimum"],[31,"Tahan tebas %"],[32,"Tahan tusuk %"],[33,"Tahan sihir %"],[53,"Kecepatan"],[54,"Akurasi"],[56,"Akurasi sihir"],[64,"Ketahanan status"],[67,"Tangkis"],[133,"Kerusakan pedang %"],[134,"Kerusakan golok %"],[135,"Kerusakan senjata berat %"],[137,"Kerusakan tongkat %"],[28,"Serangan tebas %"],[29,"Serangan tusuk %"],[30,"Serangan sihir %"],[49,"Memulihkan HP"],[81,"Kerusakan"],[2,"STR %"],[4,"CON %"],[6,"AGI %"],[8,"INT %"],[11,"HP maksimum"],[23,"Kecepatan %"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
+    {"nama":"Nilai di level 1","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":1,"maks":3000,"petunjuk":null},
+    {"nama":"Tambahan tiap level","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":3000,"petunjuk":null},
+    {"nama":"Serangan","tipe":"attack","pilihan":null,"dari":null,"gambar":"efek","min":null,"maks":null,"petunjuk":null},
+    {"nama":"Golongan","tipe":"select","pilihan":[[0,"Diajarkan pelatih"],[1,"Bakat acak (Batu Potensi)"],[2,"Skill khas"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
+    {"nama":"Untuk sifat","tipe":"select","pilihan":[[0,"Semua"],[7,"Bijak"],[8,"Gagah"],[9,"Lincah"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":"Hanya berlaku untuk skill pelatih."}
+  ]},
+  {"jenis":"npc","judul":"NPC","tentang":"Nama, ucapan, dan letak warga.","nomor_baru":null,"kolom":[
+    {"nama":"Peta","tipe":"fixed","pilihan":null,"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
+    {"nama":"Nama","tipe":"text","pilihan":null,"dari":null,"gambar":null,"min":null,"maks":40,"petunjuk":null},
+    {"nama":"Posisi X","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":27,"petunjuk":null},
+    {"nama":"Posisi Y","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":34,"petunjuk":null},
+    {"nama":"Tipe","tipe":"fixed","pilihan":null,"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
+    {"nama":"Ucapan","tipe":"text","pilihan":null,"dari":null,"gambar":null,"min":null,"maks":160,"petunjuk":null}
+  ]}
+ ],
+ "serangan": [[0,"Tebas"],[2,"Tusuk"],[4,"Sihir"],[6,"Bantuan"]],
+ "sasaran": [[10,"Satu musuh"],[13,"Tiga musuh sejajar"],[17,"Area kotak"],[20,"Satu kawan"],[11,"Dua musuh depan-belakang"],[12,"Dua musuh berjajar"],[14,"Empat musuh sejajar"],[16,"Musuh berbentuk salib"],[29,"Semua kawan"],[30,"Diri sendiri"],[19,"Semua musuh"],[33,"Kawan paling lemah"],[35,"Pemilik pet"]],
+ "efek": [[1308,"Petir biru"],[1305,"Petir ungu"],[1307,"Pedang terbang"],[1329,"Angin puyuh"],[1377,"Angin topan"],[1332,"Penyembuhan"],[1338,"Pancuran cahaya"],[1325,"Pilar cahaya"],[1383,"Sayap suci"],[1389,"Kubah cahaya"],[1341,"Tebasan bulan sabit"],[1342,"Tebasan datar"],[1386,"Cakaran"],[1354,"Dinding api"],[1306,"Semburan api"],[1343,"Ledakan merah"],[1349,"Ledakan besar"],[1311,"Kristal es"],[1317,"Bintang es"],[1318,"Pancuran es"],[1347,"Kabut es"],[1380,"Roda es"],[1333,"Tengkorak merah"],[1382,"Peluru sihir"]]
+}

@@ -1,0 +1,309 @@
+//! Peta. Format mengikuti parser GameMap di APK; tata letaknya buatan sendiri.
+use crate::{data::Data, packet::{Out, gzip}};
+use std::{collections::HashSet, sync::LazyLock};
+
+pub const VILLAGE: i64 = 1;
+pub const GATE: i64 = 2;
+pub const HALL: i64 = 3; // lanjutan faksi Timur (Swordsman, Taoist)
+pub const SQUARE: i64 = 4; // lanjutan HALL
+pub const FOREST: i64 = 5; // lanjutan GATE
+pub const WIDTH: i64 = 28; // tile @24px, sama untuk semua peta
+pub const HEIGHT: i64 = 35;
+pub const START: (i64, i64) = (13, 11); // posisi awal di desa
+pub const NAMES: [(i64, &str); 5] =
+    [(VILLAGE, "世界村 Shijie Cun"), (GATE, "村口 Cunkou"), (HALL, "迎客殿 Yingke Dian"), (SQUARE, "神剑广场 Shenjian Guangchang"), (FOREST, "枫树林 Fengshu Lin")];
+const ENTRIES: [(i64, i64); 5] = [(13, 11), (14, 6), (13, 11), (13, 5), (13, 5)];
+const RIVER_ROW: i64 = 19; // sungai di bawah jembatan batu Shenjian Guangchang
+const FENCE_ROW: i64 = 21; // sungai pemisah desa dan lapangan (dua baris)
+
+/// Indeks => ID gambar di /map/1.pd (ada di dalam APK).
+const IMAGES: [i64; 50] = [444, 162, 417, 380, 47, 705, 804, 1231, 1232, 87, 268, 24, 890, 1105, 1110, 72, 332, 334, 85, 23, 6, 267, 3, 4, 73, 19, 391, 392, 398, 399, 412, 413, 411, 429, 401, 402, 403, 408, 425, 549, 551, 328, 329, 420, 422, 512, 393, 395, 363, 365];
+// [ID gambar, x tengah, baris bawah, jumlah tile terhalang (lebar)]
+/// Urut menurut peta 1-5.
+const OBJECTS: [&[(i64, i64, i64, i64)]; 5] = [
+    &[
+        (47, 18, 8, 2), (1110, 20, 13, 2), (1105, 23, 16, 3), (72, 21, 16, 1), (6, 8, 7, 3), (23, 4, 13, 2), (267, 17, 19, 2), (72, 9, 7, 1),
+        (87, 3, 19, 2), (429, 8, 19, 2), (429, 10, 6, 2), (429, 5, 25, 2), (268, 21, 32, 3), (363, 10, 32, 2), (429, 23, 25, 2),
+    ],
+    &[
+        (890, 14, 5, 0), (19, 11, 24, 1), (19, 19, 27, 1), (73, 12, 29, 1), (73, 20, 29, 1), (23, 21, 24, 2), (267, 7, 27, 2), (1105, 6, 24, 3),
+        (72, 9, 30, 1), (3, 5, 8, 2), (4, 22, 9, 2), (3, 24, 17, 2), (4, 4, 17, 2), (87, 9, 13, 2), (268, 20, 14, 3),
+    ],
+    &[
+        (890, 14, 5, 0), (73, 8, 9, 1), (73, 19, 9, 1), (512, 11, 6, 1), (512, 17, 6, 1), (393, 7, 15, 2), (393, 21, 15, 2), (429, 5, 13, 2),
+        (429, 23, 13, 2), (363, 9, 20, 2), (365, 18, 20, 2), (429, 4, 20, 2), (429, 23, 21, 2), (363, 10, 26, 2), (429, 18, 26, 2),
+    ],
+    &[
+        (890, 14, 4, 0), (73, 9, 8, 1), (73, 18, 8, 1), (512, 11, 17, 1), (512, 16, 17, 1), (512, 11, 22, 1), (512, 16, 22, 1), (429, 4, 9, 2),
+        (429, 23, 9, 2), (393, 5, 16, 2), (393, 22, 16, 2), (73, 7, 25, 1), (73, 20, 25, 1), (73, 7, 31, 1), (73, 20, 31, 1), (363, 4, 28, 2),
+        (365, 23, 28, 2),
+    ],
+    &[
+        (87, 6, 8, 2), (268, 21, 7, 3), (1105, 21, 12, 3), (3, 8, 13, 2), (4, 19, 17, 2), (429, 5, 18, 2), (23, 10, 20, 2), (3, 23, 22, 2),
+        (4, 5, 25, 2), (429, 20, 26, 2), (267, 17, 31, 2), (72, 16, 29, 1), (4, 7, 30, 2),
+    ],
+];
+/// Urut menurut peta 1-5.
+const FLOWERS: [&[(i64, i64, i64)]; 5] = [
+    &[
+        (332, 10, 9), (334, 20, 9), (329, 6, 14), (334, 5, 17), (328, 23, 4), (332, 7, 28), (329, 18, 29), (551, 11, 26),
+        (549, 17, 25), (420, 9, 17), (328, 10, 19), (420, 6, 27), (422, 20, 26),
+    ],
+    &[
+        (85, 6, 12), (85, 22, 19), (334, 10, 7), (85, 15, 18),
+    ],
+    &[
+        (332, 9, 17), (332, 18, 17), (334, 6, 26), (334, 21, 26), (329, 10, 30), (329, 17, 28), (549, 11, 19), (551, 16, 22),
+        (420, 8, 24), (422, 19, 24),
+    ],
+    &[
+        (332, 6, 12), (334, 21, 12), (329, 4, 24), (328, 23, 24), (549, 8, 14), (551, 19, 14),
+    ],
+    &[
+        (85, 10, 10), (334, 17, 9), (85, 7, 22), (85, 18, 21), (329, 22, 30), (420, 9, 26),
+    ],
+];
+// [ID, x tengah, baris bawah]; gambar separuh: kiri + cermin
+/// Urut menurut peta 1-5.
+const HUTS: [&[(i64, i64, i64)]; 5] = [
+    &[
+        (705, 5, 7), (804, 22, 7), (705, 5, 17), (804, 21, 19),
+    ],
+    &[
+        (804, 8, 22), (804, 22, 22), (804, 22, 33),
+    ],
+    &[
+        (705, 6, 5), (705, 22, 5),
+    ],
+    &[
+        (705, 6, 6), (705, 22, 6),
+    ],
+    &[
+        (804, 21, 30),
+    ],
+];
+// jalan tanah: dari (x, y) ke (x, y)
+/// Urut menurut peta 1-5.
+const TRAILS: [&[(i64, i64, i64, i64)]; 5] = [
+    &[
+        (4, 11, 23, 11), (13, 8, 13, 17), (13, 24, 13, 32), (9, 9, 18, 9), (9, 13, 18, 13), (4, 31, 13, 29), (6, 25, 21, 25), (5, 19, 12, 19),
+    ],
+    &[
+    ],
+    &[
+        (13, 14, 13, 32), (4, 24, 23, 24), (6, 17, 13, 21), (21, 17, 13, 21), (8, 29, 19, 29),
+    ],
+    &[
+        (5, 14, 22, 14),
+    ],
+    &[
+        (13, 3, 13, 14), (13, 14, 8, 17), (13, 14, 18, 14), (13, 14, 13, 30), (6, 28, 20, 23),
+    ],
+];
+
+type Object = (i64, i64, i64, i64); // gambar, x, y, transform
+struct Layout {
+    objects: Vec<Object>,
+    blocked: HashSet<(i64, i64)>,
+}
+static LAYOUTS: LazyLock<[Layout; 5]> = LazyLock::new(|| std::array::from_fn(|i| layout(i as i64 + 1)));
+
+fn is_water(map: i64, x: i64, y: i64) -> bool {
+    match map {
+        VILLAGE => x >= 26 - (y % 7 < 3) as i64 && y >= 9 || ((y == FENCE_ROW || y == FENCE_ROW - 1) && !(12..=15).contains(&x) && x >= 2),
+        SQUARE => (y == RIVER_ROW || y == RIVER_ROW + 1) && !(12..=15).contains(&x),
+        HALL => y >= 15 && (x <= 2 || x >= 25),
+        _ => false,
+    }
+}
+/// Lantai batu: pelataran, dan jembatan di atas sungai desa.
+fn is_stone(map: i64, x: i64, y: i64) -> bool {
+    let (path, within) = ((12..=15).contains(&x), |x0, x1, y0, y1| (x0..=x1).contains(&x) && (y0..=y1).contains(&y));
+    match map {
+        HALL => within(9, 18, 7, 13) || within(12, 15, 3, 6),
+        SQUARE => path || within(8, 19, 9, 13) || within(6, 21, 23, 32),
+        FOREST => false,
+        GATE => path || within(10, 19, 23, 30),
+        _ => (y == FENCE_ROW || y == FENCE_ROW - 1) && path,
+    }
+}
+
+fn layout(map: i64) -> Layout {
+    let m = map as usize - 1;
+    let (mut objects, mut blocked) = (Vec::new(), HashSet::new());
+    let mut block = |x0: i64, x1: i64, y0: i64, y1: i64| {
+        for y in y0.max(0)..=y1.min(HEIGHT - 1) {
+            for x in x0.max(0)..=x1.min(WIDTH - 1) {
+                blocked.insert((x, y));
+            }
+        }
+    };
+    for &(img, x, row, wide) in OBJECTS[m] {
+        objects.push((img, x * 24, row * 24 + 23, 0));
+        if wide > 0 {
+            block(x - wide / 2, x - wide / 2 + wide - 1, row, row);
+        }
+    }
+    for &(img, x, row) in HUTS[m] {
+        let half = if img == 705 { 37 } else { 44 };
+        objects.push((img, x * 24 - half, row * 24 + 23, 0));
+        objects.push((img, x * 24 + half, row * 24 + 23, 2));
+        block(x - 3, x + 2, row - 2, row);
+    }
+    for &(img, x, row) in FLOWERS[m] {
+        objects.push((img, x * 24, row * 24 + 12, 0));
+    }
+    if map == GATE || map == FOREST { forest(&mut objects) } else { cliffs(map, &mut objects) }
+    for y in 0..HEIGHT {
+        for x in 0..WIDTH {
+            if is_water(map, x, y) {
+                block(x, x, y, y);
+            }
+        }
+    }
+    block(0, WIDTH - 1, 0, 1);
+    block(0, WIDTH - 1, HEIGHT - 1, HEIGHT - 1);
+    block(0, 1, 0, HEIGHT - 1);
+    block(WIDTH - 2, WIDTH - 1, 0, HEIGHT - 1);
+    Layout { objects, blocked }
+}
+/// Pohon keliling Cunkou dan Fengshu Lin.
+fn forest(objects: &mut Vec<Object>) {
+    for x in (1..WIDTH).step_by(3) {
+        objects.push((if x % 2 == 1 { 1231 } else { 1232 }, x * 24 + 12, 47, 0));
+        objects.push((if x % 2 == 1 { 87 } else { 268 }, x * 24 + 12, HEIGHT * 24 - 1, 0)); // semak, agar tidak menutupi NPC
+    }
+    for y in (5..HEIGHT - 2).step_by(4) {
+        objects.push((1231, 30, y * 24 + 23, 0));
+        objects.push((1232, WIDTH * 24 - 30, y * 24 + 23, 0));
+    }
+}
+/// Tebing, tepi air, dan teratai seperti peta awal di video TWOL Cina.
+fn cliffs(map: i64, objects: &mut Vec<Object>) {
+    let rock = [398, 412, 399, 413];
+    for (i, x) in (0..WIDTH).step_by(2).enumerate() { // tebing di sisi utara
+        objects.push((rock[i % 4], x * 24 + 24, 40 + (i as i64 % 3) * 4, if i % 2 == 1 { 2 } else { 0 }));
+    }
+    for (i, y) in (4..HEIGHT).step_by(2).enumerate() {
+        for (x, mirror) in [(0, 0), (WIDTH - 1, 2)] {
+            if !is_water(map, x, y) {
+                objects.push((rock[(i + 1) % 4], x * 24 + if mirror > 0 { 6 } else { 18 }, y * 24 + 20, mirror));
+            } else if i % 3 == 0 {
+                objects.push((if i % 2 == 1 { 402 } else { 401 }, x * 24 + if mirror > 0 { 4 } else { 20 }, y * 24 + 20, 0));
+            }
+        }
+    }
+    for (i, x) in (1..WIDTH).step_by(3).enumerate() {
+        objects.push((if i % 2 == 1 { 429 } else { 411 }, x * 24 + 12, HEIGHT * 24 - 1, 0));
+    }
+    if map == VILLAGE {
+        for (i, y) in (11..HEIGHT).step_by(4).enumerate() { // batu di tepi danau
+            objects.push((if i % 2 == 1 { 391 } else { 425 }, 25 * 24, y * 24 + 22, 0));
+        }
+        let river = FENCE_ROW * 24;
+        for (img, x) in [(391, 70), (402, 130), (425, 180), (403, 225), (392, 440), (401, 520), (425, 570)] {
+            objects.push((img, x, river + if img < 410 && img > 400 { 10 } else { 22 }, 0));
+        }
+        for x in [268, 404] { // batu di mulut jembatan
+            objects.push((411, x, river - 18, 0));
+            objects.push((411, x, river + 30, 0));
+        }
+    } else if map == HALL {
+        for (i, y) in [17, 23, 29].into_iter().enumerate() {
+            objects.push((if i % 2 == 1 { 391 } else { 425 }, 3 * 24 - 8, y * 24 + 20, 0));
+            objects.push((if i % 2 == 1 { 425 } else { 391 }, 25 * 24 + 8, y * 24 + 20, 2));
+            objects.push((408, 30, y * 24 + 60, 0));
+        }
+        objects.push((395, 26 * 24, 20 * 24, 2)); // bangau
+    }
+}
+/// Jalan tanah: digambar dengan bercak tanah bertepi lembut.
+fn trail(map: i64) -> Vec<Object> {
+    let mut out = Vec::new();
+    for &(x0, y0, x1, y1) in TRAILS[map as usize - 1] {
+        let steps = ((x1 - x0).abs().max((y1 - y0).abs()) as f64 / 2.6).ceil() as i64;
+        let at = |a: i64, b: i64, i: i64| ((a as f64 + ((b - a) * i) as f64 / steps as f64) * 24.0) as i64;
+        for i in 0..=steps {
+            let (x, y) = (at(x0, x1, i) + 12 - 36, at(y0, y1, i) + 12);
+            out.push((380, x, y - 48, if i % 2 == 1 { 2 } else { 0 }));
+            out.push((380, x, y, if i % 2 == 1 { 3 } else { 1 }));
+        }
+    }
+    out
+}
+
+/// Peta di luar desa milik satu faksi saja.
+pub fn allowed(map: i64, east: bool) -> bool {
+    if east { map != GATE && map != FOREST } else { map != HALL && map != SQUARE }
+}
+/// Peta asli yang bentuknya dipakai: dungeon meminjam bentuk peta lain.
+pub fn theme(d: &Data, map: i64) -> i64 {
+    d.dungeon.get(&map).map_or(map, |d| d.theme)
+}
+pub fn name(d: &Data, map: i64) -> &str {
+    NAMES.iter().find(|n| n.0 == map).map(|n| n.1).or_else(|| d.dungeon.get(&map).map(|d| d.name.as_str())).unwrap_or("?")
+}
+/// Titik masuk dungeon.
+pub fn entry(d: &Data, map: i64) -> (i64, i64) {
+    ENTRIES.get(theme(d, map) as usize - 1).copied().unwrap_or(START)
+}
+/// Tempat penjaga pintu keluar dungeon.
+pub fn exit(d: &Data, map: i64) -> (i64, i64) {
+    let (x, y) = entry(d, map);
+    (x + 2, y)
+}
+/// Peta asli (1-5) terhalang di titik ini?
+pub fn blocked(map: i64, x: i64, y: i64) -> bool {
+    !(0..WIDTH).contains(&x) || !(0..HEIGHT).contains(&y) || LAYOUTS.get(map as usize - 1).is_none_or(|l| l.blocked.contains(&(x, y)))
+}
+pub fn can_walk(d: &Data, map: i64, x: i64, y: i64) -> bool {
+    (NAMES.iter().any(|n| n.0 == map) || d.open_dungeon(map).is_some()) && !blocked(theme(d, map), x, y)
+}
+
+/// Byte peta untuk GameMap.fromBytes, sebelum di-gzip.
+pub fn bytes(d: &Data, map: i64) -> Vec<u8> {
+    let mut b = Out::default();
+    b.utf(name(d, map));
+    let map = theme(d, map);
+    let layout = &LAYOUTS[(map as usize - 1).min(4)];
+    b.b(WIDTH).b(HEIGHT).b(IMAGES.len() as i64);
+    for id in IMAGES {
+        b.s(id).b(0);
+    }
+    b.b(9).b(3); // 9 tile, 3 tileset
+    b.raw(&[0, 0, 2, 2, 1, 0, 2, 2, 2, 0, 1, 1]); // gambar, transform, kolom, baris
+    let mut bits = vec![0u32; (WIDTH * HEIGHT + 31) as usize / 32];
+    for (x, y) in &layout.blocked {
+        let i = (y * WIDTH + x) as usize;
+        bits[i >> 5] |= 1 << (i & 31);
+    }
+    b.b(bits.len() as i64);
+    for word in bits {
+        b.i(word as i64);
+    }
+    b.b(3).b(2); // 3 layer, pertama: tile
+    for y in 0..HEIGHT {
+        for x in 0..WIDTH {
+            b.b(if is_water(map, x, y) { 8 } else { is_stone(map, x, y) as i64 * 4 + y % 2 * 2 + x % 2 });
+        }
+    }
+    let image = |img: i64| IMAGES.iter().position(|i| *i == img).unwrap_or(0) as i64;
+    let trail = trail(map);
+    b.b(3).s(trail.len() as i64); // layer piksel: jalan tanah
+    for (img, x, y, turn) in trail {
+        b.s(x).s(y).b(image(img)).b(turn);
+    }
+    b.b(4).b(0).s(layout.objects.len() as i64); // layer objek + pemain
+    for &(img, x, y, turn) in &layout.objects {
+        b.s(x).s(y).b(image(img)).b(turn);
+    }
+    b.buf
+}
+/// Blok 256: peta, nama, tip, cuaca.
+pub fn write(out: &mut Out, d: &Data, map: i64) {
+    out.block(&gzip(&bytes(d, map))).t(name(d, map)).t("").b(0);
+}
+/// Dinding tiap peta untuk panel: '#' = terhalang.
+pub fn walls(map: i64) -> Vec<String> {
+    (0..HEIGHT).map(|y| (0..WIDTH).map(|x| if blocked(map, x, y) { '#' } else { '.' }).collect()).collect()
+}

@@ -142,7 +142,7 @@ final class Items
     /** @return bool false bila tas penuh */
     public function add(int $actor, int $id, int $count): bool
     {
-        $st = $this->db->run('SELECT slot FROM items WHERE actor_id=? AND item_id=? AND qty+?<=? ORDER BY slot LIMIT 1',
+        $st = $this->db->run('SELECT slot FROM items WHERE actor_id=? AND item_id=? AND qty+CAST(? AS INTEGER)<=CAST(? AS INTEGER) ORDER BY slot LIMIT 1',
             [$actor, $id, $count, Data::$goods[$id][7]]);
         $slot = $st->fetchColumn();
         if ($slot !== false) {
