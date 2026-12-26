@@ -33,7 +33,7 @@ final class Sprites
         32 => [false, 113, 6089, 0],         // Nghiêm Phong
         33 => [false, 17, 6025, 0],          // Hàn Tùng
         34 => [true, 101, 6077, 0],
-        24 => [false, 1, 6233, 10029],
+        24 => [false, 1, 6233, 10029], 18 => [false, 1, 6249, 10029], 60 => [false, 1, 6249, 10029],
         35 => [false, 17, 6169, 0], 36 => [false, 17, 6169, 0], 53 => [false, 17, 6169, 0],   // murid Shushan
         40 => [false, 73, 6105, 0],          // Lôi Ân Trưởng Lão
         41 => [true, 77, 6093, 0],           // Thủy Nhã

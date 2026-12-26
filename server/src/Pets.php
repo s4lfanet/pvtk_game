@@ -16,6 +16,11 @@ final class Pets
         1 => ['战鹰 Zhan Ying', 4, 7, 3, 9, [10, 10, 14, 6, 8], [2, 2, 3, 1, 1]],
     ];
 
+    public static function exists(int $species): bool
+    {
+        return isset(self::SPECIES[$species]);
+    }
+
     public function __construct(private Database $db) {}
 
     public function at(int $actor, int $slot): ?array

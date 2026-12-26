@@ -20,7 +20,7 @@ final class Skills
     private const ONE = 10, COLUMN = 13, SQUARE = 17, ALLY = 20;
 
     // toko (= job) => id => [nama, keterangan, level syarat, efek, nilai awal, tambahan/level, [serangan, sasaran, MP, animasi]|null]
-    private const SHOPS = [
+    public const SHOPS = [
         1 => [
             301 => ['Ngự Kiếm', 'Menambah daya serang tusuk.', 1, self::ATK_PIERCE_PCT, 4, 2, null],
             302 => ['Tử Điện Công', 'Menambah kelincahan.', 1, self::AGI, 2, 2, null],
@@ -58,24 +58,20 @@ final class Skills
     /** Guru yang ada di desa tiap faksi: skill faksi lain tidak diajarkan di desa pemula. */
     public static function taught(int $shop, bool $east): bool
     {
-        return isset(self::SHOPS[$shop]) && ($shop <= 2) === $east;
+        return $shop >= 1 && $shop <= 4 && ($shop <= 2) === $east;
     }
 
     private static function find(int $id): ?array
     {
-        foreach (self::SHOPS as $list) {
-            if (isset($list[$id])) {
-                return $list[$id];
-            }
-        }
-        return null;
+        return Data::$skill[$id] ?? null;
     }
 
     /** @return array<int,int> id => level */
     private function learned(int $actor): array
     {
-        return array_column($this->db->run('SELECT skill_id, level FROM skills WHERE actor_id=? ORDER BY skill_id', [$actor])->fetchAll(),
-            'level', 'skill_id');
+        // skill yang sudah dihapus dari panel tidak dihitung, jadi poinnya kembali
+        return array_intersect_key(array_column($this->db->run('SELECT skill_id, level FROM skills WHERE actor_id=? ORDER BY skill_id',
+            [$actor])->fetchAll(), 'level', 'skill_id'), Data::$skill);
     }
 
     private static function sp(int $level): int
@@ -150,8 +146,9 @@ final class Skills
             return $out->wByte(-1)->wStr('Guru ini tidak mengajar faksimu');
         }
         $have = $this->learned((int)$a['id']);
-        $out->wByte(count(self::SHOPS[$shop]))->wByte(self::SLOTS);
-        foreach (array_keys(self::SHOPS[$shop]) as $id) {
+        $list = array_keys(array_filter(Data::$skill, static fn($s) => $s[7] === $shop));
+        $out->wByte(count($list))->wByte(self::SLOTS);
+        foreach ($list as $id) {
             $level = min(self::MAX_LEVEL, ($have[$id] ?? 0) + 1);
             self::writeCost(self::write($out, $id, $level), $id, $level)->wByte(self::MAX_LEVEL);
         }
@@ -164,7 +161,7 @@ final class Skills
         $fail = static fn(string $why) => (new Packet(14002))->wByte(-1)->wStr($why);
         $actor = (int)$a['id'];
         $have = $this->learned($actor)[$id] ?? 0;
-        if (!isset(self::SHOPS[$shop][$id]) || !self::taught($shop, World::isEastern((int)$a['job']))
+        if ((Data::$skill[$id][7] ?? 0) !== $shop || !self::taught($shop, World::isEastern((int)$a['job']))
             || $level !== $have + 1 || $level > self::MAX_LEVEL) {
             return $fail('Skill ini tidak bisa dipelajari');
         }

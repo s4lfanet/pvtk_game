@@ -3,3 +3,5 @@ PVTK_private.apk
 *.idsig
 *.pcap
 *.jsonl
+*.sqlite-wal
+*.sqlite-shm

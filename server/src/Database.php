@@ -11,6 +11,8 @@ final class Database
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         ]);
+        $this->pdo->exec('PRAGMA busy_timeout=5000');         // server dan panel admin memakai file yang sama
+        $this->pdo->exec('PRAGMA journal_mode=WAL');
         $this->pdo->exec('CREATE TABLE IF NOT EXISTS accounts(
             id INTEGER PRIMARY KEY, username TEXT UNIQUE COLLATE NOCASE, password TEXT)');
         $this->pdo->exec('CREATE TABLE IF NOT EXISTS actors(
@@ -27,6 +29,11 @@ final class Database
         $this->pdo->exec('CREATE TABLE IF NOT EXISTS pets(
             id INTEGER PRIMARY KEY, actor_id INTEGER, slot INTEGER, species INTEGER, name TEXT,
             level INTEGER DEFAULT 1, exp INTEGER DEFAULT 0)');
+        $this->pdo->exec('CREATE TABLE IF NOT EXISTS game_data(
+            kind TEXT, id INTEGER, json TEXT, PRIMARY KEY(kind, id))');
+        $this->pdo->exec('CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT)');
+        $this->pdo->exec('CREATE TABLE IF NOT EXISTS dungeon_runs(
+            actor_id INTEGER, map INTEGER, day TEXT, runs INTEGER, PRIMARY KEY(actor_id, map))');
         $cols = array_column($this->pdo->query('PRAGMA table_info(quests)')->fetchAll(), 'name');
         foreach (['kills2', 'kills3'] as $c) {               // quest dengan lebih dari satu jenis monster
             if (!in_array($c, $cols, true)) {
@@ -45,7 +52,7 @@ final class Database
     /** ID karakter bisa dipakai ulang, jadi data milik karakter yang sudah hilang harus ikut dihapus. */
     public function dropOrphans(): void
     {
-        foreach (['items', 'quests', 'skills', 'pets'] as $table) {
+        foreach (['items', 'quests', 'skills', 'pets', 'dungeon_runs'] as $table) {
             $this->pdo->exec("DELETE FROM $table WHERE actor_id NOT IN (SELECT id FROM actors)");
         }
     }

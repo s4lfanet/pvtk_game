@@ -5,7 +5,7 @@ declare(strict_types=1);
 final class Monsters
 {
     // Musuh manusia: jenis => sprite battle (golok, tombak, tongkat, busur). Penampilan di peta ada di Sprites.
-    private const HUMANS = [7 => 223, 8 => 220, 9 => 215, 33 => 219, 34 => 213,
+    public const HUMANS = [7 => 223, 8 => 220, 9 => 215, 33 => 219, 34 => 213,
         40 => 220, 41 => 215, 42 => 223, 43 => 219, 44 => 216, 45 => 215, 46 => 415, 47 => 214, 48 => 214, 49 => 413];
 
     // id => [nama, sprite, level, hp, atkMin, atkMax, exp, uang]
@@ -31,6 +31,16 @@ final class Monsters
         33 => ['邪灵使者 Xieling Shizhe', 0, 8, 210, 16, 24, 110, 28],
         34 => ['邪灵刺客 Xieling Cike', 0, 8, 190, 19, 28, 115, 28],
         35 => ['邪恶的邪灵 Xie\'e Xieling', 518, 10, 480, 26, 38, 260, 70],
+        // dungeon; level mengikuti urutan dungeon di versi Cina, angka lain buatan sendiri
+        60 => ['花精灵 Peri Bunga', 506, 14, 420, 34, 48, 300, 60],
+        61 => ['光精灵 Peri Cahaya', 507, 15, 440, 36, 52, 320, 64],
+        62 => ['森林女王 Ratu Hutan', 519, 17, 1700, 52, 74, 1500, 400],
+        63 => ['古墓骷髅 Tengkorak Makam', 509, 19, 620, 48, 68, 480, 90],
+        64 => ['古墓将军 Jenderal Makam', 510, 20, 680, 52, 72, 520, 96],
+        65 => ['汉王 Raja Han', 502, 22, 2600, 72, 100, 2400, 650],
+        66 => ['月狼 Serigala Bulan', 527, 24, 860, 64, 90, 720, 130],
+        67 => ['月牙狮 Singa Sabit', 532, 25, 920, 68, 96, 760, 136],
+        68 => ['月牙魔王 Raja Iblis Sabit', 539, 27, 3600, 94, 130, 3600, 950],
         // Shenjian Guangchang (Timur); sprite 0 = manusia
         40 => ['魔枪兵 Mo Qiangbing', 0, 6, 190, 13, 20, 80, 20],
         41 => ['魔刀兵 Mo Daobing', 0, 6, 200, 14, 21, 85, 21],
@@ -61,16 +71,18 @@ final class Monsters
         // peta lanjutan: beberapa musuh sekaligus supaya quest berburu tidak terlalu lama
         30 => [30, [4]], 31 => [31, [4]], 32 => [32, [4]], 33 => [33, [2, 6]], 34 => [34, [2, 6]], 35 => [35, [4]],
         36 => [4, [2, 4, 6]],
+        60 => [60, [2, 6]], 61 => [61, [2, 6]], 62 => [62, [4]], 63 => [63, [2, 6]], 64 => [64, [2, 6]], 65 => [65, [4]],
+        66 => [66, [2, 6]], 67 => [67, [2, 6]], 68 => [68, [4]],
         40 => [40, [2, 6]], 41 => [41, [2, 6]], 42 => [42, [2, 6]], 43 => [43, [2, 6]], 44 => [44, [4]],
         45 => [45, [2, 6]], 46 => [46, [2, 6]], 47 => [47, [4]], 48 => [48, [2, 4, 6]], 49 => [49, [4]],
     ];
 
     // NPC yang ikut bertarung di pihak pemain. Teks quest asli di APK: "Trân Ni akan membantumu" (4 Lính Tà Linh).
     // Di teks asli hanya untuk grup 5; grup 4 dan 6 (medan yang sama) dan Ziyan (Timur, 7-10) ditambahkan agar pemain baru terbantu.
-    private const HELPERS = [4 => 20, 5 => 20, 6 => 20, 7 => 21, 8 => 21, 9 => 21, 10 => 21,
+    public const HELPERS = [4 => 20, 5 => 20, 6 => 20, 7 => 21, 8 => 21, 9 => 21, 10 => 21,
         30 => 22, 31 => 22, 32 => 22, 33 => 22, 34 => 22, 35 => 22, 36 => 22,
         40 => 23, 41 => 23, 42 => 23, 43 => 23, 44 => 23, 45 => 23, 46 => 23, 47 => 23, 48 => 23, 49 => 23];       // groupId => id di FIGHTERS
-    private const FIGHTERS = [
+    public const FIGHTERS = [
         22 => ['珍妮 Zhenni', 416, 11, 520, 34, 48],     // versi lebih kuat untuk peta lanjutan
         23 => ['紫嫣 Ziyan', 419, 11, 480, 32, 45],
         21 => ['紫嫣 Ziyan', 419, 6, 260, 14, 22],
@@ -78,7 +90,7 @@ final class Monsters
     ];
 
     // peta => [groupId, gx, gy]; ID NPC monster = urutan + 1
-    private const SPAWNS = [
+    public const SPAWNS = [
         World::VILLAGE => [[11, 8, 24], [12, 19, 24]],   // hanya monster tutorial; maksimum 5: ID NPC warga mulai 6
         World::GATE => [[4, 7, 9], [4, 19, 9], [4, 9, 15], [4, 18, 17], [5, 5, 19], [5, 23, 12], [6, 6, 32], [6, 13, 32]],
         World::HALL => [[7, 7, 22], [7, 20, 22], [8, 6, 17], [8, 21, 17], [9, 8, 29], [9, 19, 29], [10, 14, 31]],
@@ -88,9 +100,20 @@ final class Monsters
             [45, 9, 24], [46, 18, 24], [47, 13, 26], [48, 9, 29], [48, 18, 29], [49, 13, 31]],
     ];
 
+    // Dungeon: nama, level, jatah harian, bonus EXP %, peta yang dipakai sebagai bentuk, aktif, [grup, x, y]
+    public const DUNGEONS = [
+        100 => ['精灵之森 Hutan Peri', 15, 1, 0, World::FOREST, 1,
+            [[60, 7, 11], [61, 19, 13], [60, 15, 18], [61, 8, 23], [60, 17, 25], [62, 13, 30]]],
+        101 => ['汉王古墓 Makam Raja Han', 20, 1, 0, World::SQUARE, 1,
+            [[63, 9, 11], [64, 18, 11], [63, 13, 16], [64, 9, 24], [63, 18, 24], [65, 13, 30]]],
+        102 => ['月牙山 Gunung Sabit', 25, 1, 0, World::HALL, 1,
+            [[66, 7, 22], [67, 20, 22], [66, 12, 18], [67, 8, 29], [66, 19, 29], [68, 14, 31]]],
+    ];
+    private const GUARD = 18, EXIT = 60;             // Penjaga Kota (menu dungeon) dan penjaga pintu keluar dungeon
+
     // Warga: id => [peta, nama, gx, gy, tipe (0 quest, 2 toko, 3 portal, 7 guru skill), ucapan]. ID unik di semua peta.
     // Penampilan ada di Sprites. Posisi Quân Ca dan Trân Ni mengikuti teks asli di APK.
-    private const PEOPLE = [
+    public const PEOPLE = [
         6 => [World::VILLAGE, '村长 Cunzhang', 11, 10, 0, 'Semoga Shijie Cun selalu damai.'],
         7 => [World::VILLAGE, '云裳 Yunshang', 18, 11, 0, 'Berburu butuh kesabaran.'],
         8 => [World::VILLAGE, '小悦 Xiaoyue', 7, 11, 0, 'Jahitanku belum selesai.'],
@@ -104,6 +127,7 @@ final class Monsters
         15 => [World::VILLAGE, '修真导师 Guru Xiuzhen', 12, 14, 7, 'Tenangkan napasmu, rasakan alirannya.'],
         16 => [World::VILLAGE, '战士导师 Guru Zhanshi', 9, 14, 7, 'Tubuh yang kuat adalah senjata terbaik!'],
         17 => [World::VILLAGE, '法师导师 Guru Fashi', 12, 14, 7, 'Sihir menuntut ketelitian.'],
+        18 => [World::VILLAGE, '城市守卫 Penjaga Kota', 16, 14, 5, 'Dungeon mempercepat naik level. Pilih tujuanmu.'],
         20 => [World::GATE, '军哥 Jun Ge', 13, 23, 0, 'Bertahanlah, musuh masih banyak.'],
         21 => [World::GATE, '珍妮 Zhenni', 16, 28, 0, 'Kapakku sudah siap!'],
         22 => [World::GATE, '商人 Pedagang', 18, 24, 2, 'Ramuan untuk para pejuang.'],
@@ -126,6 +150,8 @@ final class Monsters
         53 => [World::SQUARE, '蜀山弟子 Murid Shushan', 15, 4, 3, 'Kembali ke Yingke Dian?'],
     ];
 
+    // jumlah musuh => tempatnya di arena (barisan depan)
+    private const POSITIONS = [1 => [4], 2 => [2, 6], 3 => [2, 4, 6], 4 => [0, 2, 6, 8], 5 => [0, 2, 4, 6, 8]];
     private const TEACHERS = [14 => 1, 15 => 2, 16 => 3, 17 => 4];   // NPC => toko skill (= job)
 
     // ID portal => [peta tujuan, gx, gy, teks pilihan]
@@ -142,15 +168,15 @@ final class Monsters
     /** @return array{int,int,int} [peta, gx, gy] NPC warga */
     public static function position(int $npc): array
     {
-        $p = self::PEOPLE[$npc];
+        $p = Data::$npc[$npc];
         return [$p[0], $p[2], $p[3]];
     }
 
     /** @return array{int,int}|null posisi salah satu monster jenis ini di peta */
     public static function spawnOf(int $map, int $type): ?array
     {
-        foreach (self::SPAWNS[$map] as [$group, $gx, $gy]) {
-            if (self::GROUPS[$group][0] === $type) {
+        foreach (Data::spawns($map) as [$group, $gx, $gy]) {
+            if (Data::$group[$group][0] === $type) {
                 return [$gx, $gy];
             }
         }
@@ -166,10 +192,17 @@ final class Monsters
     /** @return array{int,int,int,int,int}|null portal langsung dari $from ke $to: [gx, gy, peta, x tiba, y tiba] */
     public static function portal(int $from, int $to, bool $east): ?array
     {
+        $guard = Data::$npc[self::GUARD];
+        if ($from === World::VILLAGE && Data::isDungeon($to)) {
+            return [$guard[2], $guard[3], $to, ...World::entry($to)];
+        }
+        if (World::theme($from) !== $from) {                 // keluar dari dungeon
+            return $to === World::VILLAGE ? [...World::exit($from), World::VILLAGE, ...World::START] : null;
+        }
         foreach (array_keys(self::PORTALS) as $id) {
             [$map, $x, $y] = self::destination($id, $east);
-            if (self::PEOPLE[$id][0] === $from && $map === $to && World::allowed($map, $east)) {
-                return [self::PEOPLE[$id][2], self::PEOPLE[$id][3], $map, $x, $y];
+            if (Data::$npc[$id][0] === $from && $map === $to && World::allowed($map, $east)) {
+                return [Data::$npc[$id][2], Data::$npc[$id][3], $map, $x, $y];
             }
         }
         return null;
@@ -199,13 +232,17 @@ final class Monsters
     public static function npcData(int $map, array $signs = [], bool $newbie = false, bool $east = false): string
     {
         $utf = static fn(string $s) => pack('n', strlen($s)) . $s;
-        $people = array_filter(self::PEOPLE, static fn($p, $id) => $p[0] === $map
+        $people = array_filter(Data::$npc, static fn($p, $id) => $p[0] === $map
             && ($p[4] !== 7 || Skills::taught(self::TEACHERS[$id], $east)), ARRAY_FILTER_USE_BOTH);
-        $b = pack('C', count(self::SPAWNS[$map]) + count($people));
-        foreach (self::SPAWNS[$map] as $i => [$group, $gx, $gy]) {
-            $t = self::TYPES[self::GROUPS[$group][0]];
+        if (Data::isDungeon($map)) {
+            $people[self::EXIT] = [$map, '城市守卫 Penjaga Kota', ...World::exit($map), 3, 'Mau keluar dari dungeon?'];
+        }
+        $spawns = Data::spawns($map);
+        $b = pack('C', count($spawns) + count($people));
+        foreach ($spawns as $i => [$group, $gx, $gy]) {
+            $t = Data::$monster[Data::$group[$group][0]];
             $b .= pack('C4', 0, $i + 1, 0, 1)          // sign, id, missionGroup, tipe
-                . pack('n2', $t[1] ?: Sprites::ENEMY + self::GROUPS[$group][0], 0)   // icon, businessIcon
+                . pack('n2', $t[1] < 0 ? Sprites::ENEMY - $t[1] : $t[1], 0)   // icon, businessIcon
                 . $utf($t[0]) . $utf('') . $utf('')
                 . pack('C6', 3, 0, $gx, $gy, 1, 1)      // tampil+aktif, arah, posisi, jangkauan
                 . pack('nC', $group, 30);               // battleID, jeda muncul
@@ -221,8 +258,16 @@ final class Monsters
             } elseif ($type === 7) {
                 $b .= $utf('Belajar skill') . pack('n', self::TEACHERS[$id]);
             } elseif ($type === 3) {
-                [$to, $x, $y, $label] = self::destination($id, $east);
+                [$to, $x, $y, $label] = $id === self::EXIT
+                    ? [World::VILLAGE, ...World::START, 'Keluar ke desa'] : self::destination($id, $east);
                 $b .= $utf($label) . pack('nC2', $to, $x, $y);
+            } elseif ($type === 5) {
+                $open = array_filter(Data::$dungeon, static fn($d) => $d[5]);
+                $b .= pack('C', count($open));
+                foreach ($open as $to => $d) {
+                    $b .= $utf("$d[0] (Lv $d[1])") . pack('nC2', $to, ...World::entry($to)) . pack('nC', 0xFFFF, 0);   // tanpa syarat quest
+                }
+                $b .= pack('C3', 0, 0, 0);          // tanpa menu battle, toko, guru
             }
         }
         return gzencode($b);
@@ -230,9 +275,9 @@ final class Monsters
 
     public static function writeGroups(Packet $p): void
     {
-        $p->wByte(count(self::GROUPS));
-        foreach (self::GROUPS as $id => [$type, $positions]) {
-            $helper = self::HELPERS[$id] ?? 0;
+        $p->wByte(count(Data::$group));
+        foreach (Data::$group as $id => [$type, $count, $helper]) {
+            $positions = self::POSITIONS[$count];
             $p->wShort($id)->wByte(0)->wShort(0)->wByte($helper ? 2 : 0);   // tipe, grup lanjutan, flag (2 = ada NPC)
             for ($pos = 0; $pos < 10; $pos++) {
                 $p->wShort(in_array($pos, $positions, true) ? $type : 0);
@@ -246,8 +291,8 @@ final class Monsters
     public static function writeTypes(Packet $p): void
     {
         $all = self::FIGHTERS;
-        foreach (self::TYPES as $id => $t) {
-            $t[1] = self::HUMANS[$id] ?? $t[1] + 100;                 // 600-an = versi battle dari sprite 500-an
+        foreach (Data::$monster as $id => $t) {
+            $t[1] = self::HUMANS[-$t[1]] ?? $t[1] + 100;              // 600-an = versi battle dari sprite 500-an
             $all[$id] = $t;
         }
         $p->wByte(count($all));

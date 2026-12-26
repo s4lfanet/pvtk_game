@@ -19,6 +19,7 @@ final class GameServer
 
     public function __construct(private Database $db, private array $config)
     {
+        Data::load($db);
         $this->social = new Social();
         $this->items = new Items($db, new Pets($db));
         $this->quests = new Quests($db, $this->items);
@@ -28,6 +29,7 @@ final class GameServer
     /** @param array $conn state per koneksi  @return Packet|null balasan */
     public function handle(Packet $p, array &$conn): ?Packet
     {
+        Data::refresh($this->db);
         return match ($p->type) {
             5000 => $this->checkEdition(),
             5001 => $this->register($p),
@@ -149,6 +151,9 @@ final class GameServer
             return $this->fail(10506, 'Tidak bisa pindah ke sana');
         }
         [, , $map, $x, $y] = $portal;
+        if (Data::isDungeon($map) && ($why = $this->dungeonClosed($a, $map))) {
+            return $this->fail(10506, $why);
+        }
         $this->social->leave($conn['id']);
         $this->db->run('UPDATE actors SET map=?, gx=?, gy=? WHERE id=?', [$map, $x, $y, $conn['actor']]);
         $a = $this->actor($conn);
@@ -165,6 +170,29 @@ final class GameServer
     private function actor(array $conn): array
     {
         return $this->db->run('SELECT * FROM actors WHERE id=?', [$conn['actor']])->fetch();
+    }
+
+    /** Periksa level dan jatah harian; bila boleh, masuknya langsung dicatat. */
+    private function dungeonClosed(array $a, int $map): ?string
+    {
+        [, $level, $limit] = Data::$dungeon[$map];
+        if ((int)$a['level'] < $level) {
+            return "Dungeon ini butuh level $level";
+        }
+        $today = date('Y-m-d');
+        $run = $this->db->run('SELECT day, runs FROM dungeon_runs WHERE actor_id=? AND map=?', [$a['id'], $map])->fetch();
+        $runs = $run && $run['day'] === $today ? (int)$run['runs'] : 0;
+        if ($limit && $runs >= $limit) {
+            return "Jatah masuk hari ini habis ($limit kali)";
+        }
+        $this->db->run('INSERT OR REPLACE INTO dungeon_runs(actor_id, map, day, runs) VALUES(?,?,?,?)', [$a['id'], $map, $today, $runs + 1]);
+        return null;
+    }
+
+    private function registerOpen(): bool
+    {
+        $setting = Data::$settings['register'];
+        return $setting === '' ? $this->config['open_register'] : $setting === '1';
     }
 
     /** Awal paket 10503: hasil, peta, posisi, flag blok. */
@@ -200,10 +228,10 @@ final class GameServer
         $p->short();                // seed
         $group = $p->short();
         $this->useInBattle($p, $conn['actor']);
-        if (!isset(Monsters::GROUPS[$group]) || microtime(true) - $started < 1.0) {
+        if (!isset(Data::$group[$group]) || microtime(true) - $started < 1.0) {
             return (new Packet(12502))->wByte(-1)->wStr('Battle ditolak');
         }
-        [$type, $positions] = Monsters::GROUPS[$group];
+        [$type, $count] = Data::$group[$group];
         // buff, mercenary, pindah peta, buff negara
         $tail = static fn(Packet $o) => $o->wByte(1)->wByte(0)->wByte(0)->wByte(1);
 
@@ -217,9 +245,9 @@ final class GameServer
         }
 
         $a = $this->actor($conn);
-        $count = count($positions);
-        $gainExp = Monsters::TYPES[$type][6] * $count;
-        $money = Monsters::TYPES[$type][7] * $count;
+        $bonus = Data::isDungeon((int)$a['map']) ? Data::$dungeon[(int)$a['map']][3] : 0;
+        $gainExp = intdiv(Data::percent('exp', Data::$monster[$type][6] * $count) * (100 + $bonus), 100);
+        $money = Data::percent('silver', Data::$monster[$type][7] * $count);
         $level = (int)$a['level'];
         $exp = (int)$a['exp'] + $gainExp;
         $up = 0;
@@ -283,9 +311,9 @@ final class GameServer
         }
         $row = $this->items->row($actor, $slot);
         $done = false;
-        if ($row && $type === 3 && Items::CATALOG[(int)$row['item_id']][4] === Items::PET_EGG) {
+        if ($row && $type === 3 && Data::$item[(int)$row['item_id']][4] === Items::PET_EGG) {
             $this->items->remove($actor, $slot, 1);        // telur habis lebih dulu, jadi selalu ada tempat
-            $pet = $pets->create($actor, $this->items->freeSlot($actor), Items::CATALOG[(int)$row['item_id']][5]);
+            $pet = $pets->create($actor, $this->items->freeSlot($actor), Data::$item[(int)$row['item_id']][5]);
             $out = (new Packet(12001))->wByte($wait)->wByte(0)  // tidak ada barang lain yang hilang
                 ->wByte(1)->wByte(1)->wByte(1)->wByte(0);       // 1 barang baru, baru, jumlah, slot (diabaikan klien)
             Pets::writeItem($out, $pet);
@@ -434,10 +462,10 @@ final class GameServer
         $shop = $p->short();
         $id = $p->int();
         $count = $p->byte();
-        if ($shop !== Items::SHOP_ID || !in_array($id, Items::SHOP, true) || $count < 1 || $count > 99) {
+        if ($shop !== Items::SHOP_ID || empty(Data::$item[$id][8]) || $count < 1 || $count > 99) {
             return $this->fail(12005, 'Pembelian tidak valid');
         }
-        $price = Items::CATALOG[$id][3] * $count;
+        $price = Data::$item[$id][3] * $count;
         $a = $this->actor($conn);
         if ($a['money'] < $price) {
             return $this->fail(12005, 'Silver tidak cukup');
@@ -463,11 +491,11 @@ final class GameServer
         $slot = $p->short();
         $count = $p->byte();
         $row = $this->items->row($conn['actor'], $slot);
-        if (!$row || (int)$row['item_id'] !== $id || Items::CATALOG[$id][3] === 0 || !$this->items->remove($conn['actor'], $slot, $count)) {
+        if (!$row || (int)$row['item_id'] !== $id || Data::$item[$id][3] === 0 || !$this->items->remove($conn['actor'], $slot, $count)) {
             return $this->fail(12006, 'Barang tidak bisa dijual');
         }
         $this->db->run('UPDATE actors SET money=money+? WHERE id=?',
-            [intdiv(Items::CATALOG[$id][3], 4) * $count, $conn['actor']]);
+            [intdiv(Data::$item[$id][3], 4) * $count, $conn['actor']]);
         return (new Packet(12006))->wByte(0)->wInt((int)$this->actor($conn)['money']);
     }
 
@@ -497,7 +525,7 @@ final class GameServer
     private function checkEdition(): Packet
     {
         $out = (new Packet(5000))->wByte(0)->wByte(0);   // isPass, flag
-        $notice = $this->config['notice'];
+        $notice = Data::$settings['notice'] ?: $this->config['notice'];
         if ($notice === '') {
             $out->wByte(0);
         } else {
@@ -508,7 +536,7 @@ final class GameServer
 
     private function register(Packet $p): Packet
     {
-        if (!$this->config['open_register']) {
+        if (!$this->registerOpen()) {
             return $this->fail(5001, 'Registrasi ditutup, minta akun ke admin');
         }
         $user = trim($p->str());
@@ -560,7 +588,7 @@ final class GameServer
     /** "Main tanpa akun": hanya bila registrasi dibuka. */
     private function tourist(array &$conn): Packet
     {
-        if (!$this->config['open_register']) {
+        if (!$this->registerOpen()) {
             return $this->fail(5003, 'Mode tamu ditutup, minta akun ke admin');
         }
         $user = 'tamu' . random_int(100000, 999999);

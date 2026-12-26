@@ -27,7 +27,7 @@ final class Items
     /** Item.fromBytesAtts2 untuk barang pakai (kelas 4). */
     private static function writeAttributes(Packet $p, int $id): void
     {
-        [$name, $info, $icon, $price, $power, $value, $grade, $stack] = self::CATALOG[$id];
+        [$name, $info, $icon, $price, $power, $value, $grade, $stack] = Data::$item[$id];
         $p->wByte(self::TYPE_USE)->wShort($id)->wStr($name)->wByte($icon)->wStr($info)
             ->wByte($grade)->wByte(0)->wByte($stack)          // grade, ikat, tumpukan
             ->wByte(1)->wShort(0)->wByte(0)                   // reqLv, masa berlaku, durabilitas
@@ -38,9 +38,9 @@ final class Items
 
     public static function writeShop(Packet $p): void
     {
-        $p->wByte(0)->wByte(count(self::SHOP));            // hasil, jumlah
-        foreach (self::SHOP as $id) {
-            $item = self::CATALOG[$id];
+        $sold = array_filter(Data::$item, static fn($i) => $i[8]);
+        $p->wByte(0)->wByte(count($sold));            // hasil, jumlah
+        foreach ($sold as $id => $item) {
             self::writeAttributes($p, $id);
             $p->wInt(0)->wInt(0)->wInt($item[3])              // harga: hanya silver
                 ->wByte(0)->wShort(0)->wShort(0)->wByte(0);   // status, maxBuy, allCount, label
@@ -90,7 +90,7 @@ final class Items
     public function add(int $actor, int $id, int $count): bool
     {
         $st = $this->db->run('SELECT slot FROM items WHERE actor_id=? AND item_id=? AND qty+?<=? ORDER BY slot LIMIT 1',
-            [$actor, $id, $count, self::CATALOG[$id][7]]);
+            [$actor, $id, $count, Data::$item[$id][7]]);
         $slot = $st->fetchColumn();
         if ($slot !== false) {
             $this->db->run('UPDATE items SET qty=qty+? WHERE actor_id=? AND slot=?', [$count, $actor, $slot]);

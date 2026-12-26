@@ -13,21 +13,18 @@ final class Quests
     public const CAPTAIN = 20, JENNY = 21, DONGHAI = 13;
     public const ZIYAN = 30, ELDER = 31, NGHIEM = 32, HANTUNG = 33;
     public const LEIEN = 40, SHUIYA = 41, RENYING = 50, WENYAN = 51;
-    private const PEOPLE = [self::CHIEF, self::HUNTER, self::SEAMSTRESS, self::YOUTH, self::WELL, self::DONGHAI,
-        self::CAPTAIN, self::JENNY, self::ZIYAN, self::ELDER, self::NGHIEM, self::HANTUNG,
-        self::LEIEN, self::SHUIYA, self::RENYING, self::WENYAN];
-    private const WEST = [7, 8, 9, 10, 11, 20, 21, 22, 23, 24, 25];
-    private const EAST = [14, 15, 16, 17, 18, 19, 26, 27, 28, 29, 30, 31, 32, 33];
+    public const WEST = [7, 8, 9, 10, 11, 20, 21, 22, 23, 24, 25];
+    public const EAST = [14, 15, 16, 17, 18, 19, 26, 27, 28, 29, 30, 31, 32, 33];
 
     // quest => quest yang harus selesai lebih dulu (0 = tanpa syarat). Faksi: lihat WEST dan EAST, sisanya desa (semua).
-    private const PREV = [1 => 0, 2 => 1, 3 => 2, 4 => 3, 5 => 4, 6 => 5, 13 => 6, 7 => 13, 8 => 7, 9 => 8, 10 => 9, 11 => 10,
+    public const PREV = [1 => 0, 2 => 1, 3 => 2, 4 => 3, 5 => 4, 6 => 5, 13 => 6, 7 => 13, 8 => 7, 9 => 8, 10 => 9, 11 => 10,
         14 => 13, 15 => 14, 16 => 15, 17 => 16, 18 => 17, 19 => 18,
         20 => 11, 21 => 20, 22 => 21, 23 => 22, 24 => 23, 25 => 24,
         26 => 19, 27 => 26, 28 => 27, 29 => 28, 30 => 29, 31 => 30, 32 => 31, 33 => 32];
 
     // id => [judul, NPC pemberi, NPC tujuan, ringkasan, tawaran, ucapan selesai, exp, silver, buruan, ID barang hadiah?]
     // buruan: null, [monster, nama, jumlah], atau daftar (maksimum 3)
-    private const LIST = [
+    public const LIST = [
         // desa: urutan mengikuti video TWOL Cina (初入世界), dipakai kedua faksi
         1 => ['Tersadar', self::CHIEF, self::HUNTER, 'Temui Yunshang.',
             '{1}, kamu sudah sadar! Coba lihat ke tempat Yunshang, ada yang ingin dibicarakan.',
@@ -144,14 +141,19 @@ final class Quests
 
     private static function allowed(int $id, bool $east): bool
     {
-        return !in_array($id, $east ? self::WEST : self::EAST, true);
+        return isset(Data::$quest[$id]) && Data::$quest[$id][11] !== ($east ? 1 : 2);
+    }
+
+    /** @return int[] NPC yang bisa memberi atau menerima quest */
+    public static function people(): array
+    {
+        return array_keys(array_filter(Data::$npc, static fn($n) => $n[4] === 0));
     }
 
     /** @return list<array{int,string,int}> buruan quest */
     private static function hunts(int $id): array
     {
-        $hunt = self::LIST[$id][8] ?? [];
-        return $hunt && !is_array($hunt[0]) ? [$hunt] : $hunt;
+        return Data::$quest[$id][8];
     }
 
     private static function hunted(int $id, array $kills): bool
@@ -185,7 +187,7 @@ final class Quests
 
     private static function ready(array $state, int $id): bool
     {
-        $prev = self::PREV[$id];
+        $prev = Data::$quest[$id][10];
         return $prev === 0 || !empty($state[$prev]['done']);
     }
 
@@ -194,14 +196,14 @@ final class Quests
     {
         $state = $this->state($actor);
         $east = $this->isEast($actor);
-        $signs = array_fill_keys(self::PEOPLE, 0);
+        $signs = array_fill_keys(self::people(), 0);
         $rank = [0 => 0, self::SIGN_DOING => 1, self::SIGN_AVAILABLE => 2, self::SIGN_SUBMIT => 3];
         $mark = static function (int $npc, int $sign) use (&$signs, $rank): void {
             if ($rank[$sign] > $rank[$signs[$npc]]) {
                 $signs[$npc] = $sign;
             }
         };
-        foreach (self::LIST as $id => $q) {
+        foreach (Data::$quest as $id => $q) {
             $s = $state[$id] ?? null;
             if ($s === null) {
                 if (self::allowed($id, $east) && self::ready($state, $id)) {
@@ -244,23 +246,23 @@ final class Quests
     /** Format Mission.fromBytes. */
     private static function blob(int $id, array $kills = [0, 0, 0]): string
     {
-        [$name, , $target, $summary, $offer, $done, $exp, $silver] = self::LIST[$id];
+        [$name, , $target, $summary, $offer, $done, $exp, $silver] = Data::$quest[$id];
         [$map, $gx, $gy] = Monsters::position($target);
         $b = pack('n', $id) . self::utf($name) . pack('C', 1) . self::utf($summary) . self::utf($offer)
-            . pack('n2C', self::SHOW_GUIDE | (self::PREV[$id] === 0 ? self::GUIDE_MISSION : 0), $map, $target) . pack('nC2', $map, $gx, $gy)
+            . pack('n2C', self::SHOW_GUIDE | (Data::$quest[$id][10] === 0 ? self::GUIDE_MISSION : 0), $map, $target) . pack('nC2', $map, $gx, $gy)
             . self::utf($offer) . self::utf($summary) . self::utf($done)
             . pack('Nn2', $exp, 0, $silver);
-        $gift = self::LIST[$id][9] ?? null;                        // hadiah barang; tidak ada barang pilihan
+        $gift = Data::$quest[$id][9];                        // hadiah barang; tidak ada barang pilihan
         if ($gift) {
-            [$label, , $icon, , , , $grade] = Items::CATALOG[$gift];
+            [$label, , $icon, , , , $grade] = Data::$item[$gift];
             $b .= pack('CnC', 1, $gift, 1) . self::utf($label) . pack('C2', $icon, $grade);
         } else {
             $b .= pack('C', 0);
         }
         $b .= pack('C', 0);
-        $prev = self::PREV[$id];
+        $prev = Data::$quest[$id][10];
         if ($prev) {                                               // syarat terima: quest sebelumnya selesai
-            $b .= pack('C', 1) . self::condition(9, pack('n', $prev) . self::utf(self::LIST[$prev][0]));
+            $b .= pack('C', 1) . self::condition(9, pack('n', $prev) . self::utf(Data::$quest[$prev][0]));
         } else {
             $b .= pack('C', 0);
         }
@@ -275,12 +277,12 @@ final class Quests
     /** Blok 4 (bit quest selesai) dan blok 8 (quest yang sedang diambil). */
     public function writeState(Packet $p, int $actor): void
     {
-        $bits = array_fill(0, 8, 0);          // ID quest maksimum 63
+        $bits = array_fill(0, 32, 0);         // ID quest maksimum 255
         $active = [];
         foreach ($this->state($actor) as $id => $s) {
             if ($s['done']) {
                 $bits[$id >> 3] |= 1 << ($id & 7);
-            } elseif (isset(self::LIST[$id])) {
+            } elseif (isset(Data::$quest[$id])) {
                 $active[$id] = $s['kills'];
             }
         }
@@ -295,8 +297,8 @@ final class Quests
     public function offers(int $actor, int $npc): Packet
     {
         $east = $this->isEast($actor);
-        $ids = array_values(array_filter(array_keys(self::LIST),
-            static fn($id) => self::LIST[$id][1] === $npc && self::allowed($id, $east)));
+        $ids = array_values(array_filter(array_keys(Data::$quest),
+            static fn($id) => Data::$quest[$id][1] === $npc && self::allowed($id, $east)));
         $out = (new Packet(14501))->wByte(count($ids));
         foreach ($ids as $id) {
             World::bytes($out, self::blob($id));
@@ -307,7 +309,7 @@ final class Quests
     public function accept(int $actor, int $npc, int $id): Packet
     {
         $state = $this->state($actor);
-        if (!isset(self::LIST[$id]) || self::LIST[$id][1] !== $npc || isset($state[$id])
+        if (!isset(Data::$quest[$id]) || Data::$quest[$id][1] !== $npc || isset($state[$id])
             || !self::allowed($id, $this->isEast($actor)) || !self::ready($state, $id)) {
             return (new Packet(14502))->wByte(1)->wStr('Quest belum bisa diambil');
         }
@@ -324,11 +326,11 @@ final class Quests
     public function submit(int $actor, int $npc, int $id): Packet
     {
         $s = $this->state($actor)[$id] ?? null;
-        $q = self::LIST[$id] ?? null;
+        $q = Data::$quest[$id] ?? null;
         if (!$q || !$s || $s['done'] || $q[2] !== $npc || !self::hunted($id, $s['kills'])) {
             return (new Packet(14503))->wByte(1)->wStr('Quest belum selesai');
         }
-        $gift = $q[9] ?? null;
+        $gift = $q[9];
         if ($gift && !$this->items->add($actor, $gift, 1)) {
             return (new Packet(14503))->wByte(1)->wStr('Tas penuh, kosongkan satu tempat dulu');
         }
@@ -368,9 +370,9 @@ final class Quests
     {
         $goal = null;
         $east = $this->isEast($actor);
-        if ($mode === 2 && isset(self::LIST[$arg])) {
+        if ($mode === 2 && isset(Data::$quest[$arg])) {
             $s = $this->state($actor)[$arg] ?? null;
-            $q = self::LIST[$arg];
+            $q = Data::$quest[$arg];
             $npc = $s === null ? $q[1] : $q[2];
             foreach ($s && !$s['done'] ? self::hunts($arg) : [] as $i => [$monster, , $need]) {
                 if ($s['kills'][$i] < $need) {               // masih berburu
@@ -379,7 +381,7 @@ final class Quests
                 }
             }
         }
-        if (!$goal && in_array($npc, self::PEOPLE, true)) {
+        if (!$goal && in_array($npc, self::people(), true)) {
             $goal = Monsters::position($npc);
         }
         $hops = $goal ? Monsters::path($from, $goal[0], $east) : null;
@@ -408,7 +410,7 @@ final class Quests
     /** Catat monster yang dikalahkan untuk quest berburu. */
     public function killed(int $actor, int $monster, int $count): void
     {
-        foreach (array_keys(self::LIST) as $id) {
+        foreach (array_keys(Data::$quest) as $id) {
             $i = array_search($monster, array_column(self::hunts($id), 0), true);
             if ($i !== false) {
                 $column = ['kills', 'kills2', 'kills3'][$i];

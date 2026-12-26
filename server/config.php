@@ -1,4 +1,5 @@
 <?php
+date_default_timezone_set('Asia/Jakarta');   // pergantian hari untuk jatah dungeon
 return [
     'public_ip'      => getenv('PVTK_IP') ?: '192.168.1.10', // IP server yang bisa dijangkau HP
     'port'           => 30000,

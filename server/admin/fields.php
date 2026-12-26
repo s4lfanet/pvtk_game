@@ -1,0 +1,141 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Bentuk formulir tiap jenis data. Urutan kolom = urutan isi array di Data.
+ * Jenis kolom: text (maks huruf), long, int (min, maks), select (pilihan), hunts, attack, spawns.
+ */
+function fields(string $kind): array
+{
+    $monsters = names(Data::$monster);
+    $groups = [];
+    foreach (Data::$group as $id => [$monster, $count]) {
+        $groups[$id] = (Data::$monster[$monster][0] ?? '?') . " x$count";
+    }
+    $people = [];
+    foreach (Quests::people() as $id) {
+        $people[$id] = Data::$npc[$id][1] . ' - ' . World::name(Data::$npc[$id][0]);
+    }
+    $sprites = [];
+    foreach ([500 => 'Anjing', 501 => 'Pelayan pink', 502 => 'Naga tanah', 503 => 'Elang', 504 => 'Iblis api', 505 => 'Panda', 506 => 'Peri hijau',
+        507 => 'Peri merah', 508 => 'Pemukul berhelm', 509 => 'Tengkorak emas', 510 => 'Raja tengkorak', 511 => 'Gadis kucing', 512 => 'Naga tanah bertanduk',
+        513 => 'Gadis kelinci', 514 => 'Bandit golok', 515 => 'Pelayan sapu', 516 => 'Burung api', 517 => 'Panda bertopi', 518 => 'Iblis bertanduk',
+        519 => 'Peri hutan', 520 => 'Valkyrie', 525 => 'Jin biru', 526 => 'Pedang hidup', 527 => 'Serigala putih', 528 => 'Naga air', 529 => 'Wanita ular',
+        530 => 'Wanita ular berpedang', 531 => 'Kera api', 532 => 'Singa biru', 533 => 'Rubah ekor sembilan', 534 => 'Labu', 535 => 'Serigala mesin',
+        536 => 'Penyihir api', 537 => 'Bola api', 539 => 'Iblis bersayap', 540 => 'Golem lava', 541 => 'Beruang', 542 => 'Robot putih',
+        543 => 'Ksatria kuda', 545 => 'Domba hitam', 547 => 'Gorila api'] as $id => $label) {
+        $sprites[$id] = $label;
+    }
+    foreach (Monsters::HUMANS as $id => $battle) {
+        $sprites[-$id] = 'Manusia: ' . Monsters::TYPES[$id][0];
+    }
+    $skills = [1 => 'STR', 3 => 'CON', 5 => 'AGI', 7 => 'INT', 9 => 'WIS', 12 => 'HP maksimum %', 14 => 'MP maksimum %', 25 => 'Menghindar %',
+        27 => 'Kritis %', 28 => 'Serangan tebas %', 29 => 'Serangan tusuk %', 30 => 'Serangan sihir %', 49 => 'Memulihkan HP', 81 => 'Kerusakan'];
+    return match ($kind) {
+        'item' => [
+            ['Nama', 'text', 40], ['Keterangan', 'text', 120], ['Nomor ikon', 'int', 0, 255], ['Harga (silver)', 'int', 0, 1000000],
+            ['Efek saat dipakai', 'select', [49 => 'Memulihkan HP', 51 => 'Memulihkan MP', Items::PET_EGG => 'Menetaskan pet']],
+            ['Nilai efek', 'int', 1, 30000, 'Jumlah HP/MP. Untuk telur: nomor jenis pet (1 = elang).'],
+            ['Kualitas', 'select', ['Biasa', 'Bagus', 'Langka', 'Epik', 'Legenda']], ['Tumpukan maksimum', 'int', 1, 99],
+            ['Dijual di toko', 'select', ['Tidak', 'Ya']]],
+        'monster' => [
+            ['Nama', 'text', 40], ['Penampilan', 'select', $sprites], ['Level', 'int', 1, 100], ['HP', 'int', 1, 1000000],
+            ['Serangan minimum', 'int', 1, 30000], ['Serangan maksimum', 'int', 1, 30000], ['EXP', 'int', 0, 1000000], ['Silver', 'int', 0, 1000000]],
+        'group' => [
+            ['Monster', 'select', $monsters], ['Jumlah sekaligus', 'int', 1, 5],
+            ['Pembantu pemain', 'select', [0 => 'Tidak ada'] + array_map(static fn($f) => "$f[0] (Lv $f[2])", Monsters::FIGHTERS)]],
+        'spawn' => [['Kelompok monster di peta ini', 'spawns', $groups]],
+        'npc' => [['Peta', 'fixed'], ['Nama', 'text', 40], ['Posisi X', 'int', 0, 27], ['Posisi Y', 'int', 0, 34], ['Tipe', 'fixed'], ['Ucapan', 'text', 160]],
+        'quest' => [
+            ['Judul', 'text', 40], ['NPC pemberi', 'select', $people], ['NPC tujuan', 'select', $people], ['Ringkasan', 'text', 120],
+            ['Kalimat tawaran', 'long', 400, '{1} diganti nama pemain.'], ['Kalimat selesai', 'long', 400], ['EXP', 'int', 0, 1000000], ['Silver', 'int', 0, 30000],
+            ['Buruan', 'hunts', $monsters], ['Hadiah barang', 'select', [0 => 'Tidak ada'] + names(Data::$item)],
+            ['Terbuka setelah quest', 'select', [0 => 'Langsung terbuka'] + names(Data::$quest)],
+            ['Faksi', 'select', ['Semua', 'Barat (Warrior, Mage)', 'Timur (Swordsman, Taoist)']]],
+        'skill' => [
+            ['Nama', 'text', 40], ['Keterangan', 'text', 120], ['Level karakter minimum', 'int', 1, 100], ['Efek', 'select', $skills],
+            ['Nilai di level 1', 'int', 1, 3000], ['Tambahan tiap level', 'int', 0, 3000], ['Serangan', 'attack'],
+            ['Kelas', 'select', [1 => 'Swordsman', 2 => 'Taoist', 3 => 'Warrior', 4 => 'Mage']]],
+        'dungeon' => [
+            ['Nama', 'text', 40], ['Level minimum', 'int', 1, 60], ['Jatah masuk per hari', 'int', 0, 99, '0 = tidak dibatasi.'], ['Bonus EXP battle %', 'int', 0, 1000],
+            ['Bentuk peta', 'select', World::NAMES], ['Dibuka', 'select', ['Tidak', 'Ya']], ['Monster di dalamnya', 'spawns', $groups]],
+    };
+}
+
+/** @return array<int,string> id => nama */
+function names(array $list): array
+{
+    $out = [];
+    foreach ($list as $id => $row) {
+        $out[$id] = "$id. $row[0]";
+    }
+    return $out;
+}
+
+const ATTACKS = [0 => 'Tebas', 2 => 'Tusuk', 4 => 'Sihir', 6 => 'Bantuan'];
+const TARGETS = [10 => 'Satu musuh', 13 => 'Tiga musuh sejajar', 17 => 'Area kotak', 20 => 'Satu kawan'];
+const ANIMATIONS = [1307 => 'Petir', 1329 => 'Tebasan putar', 1332 => 'Penyembuhan', 1338 => 'Tusukan cepat', 1341 => 'Tebasan kuat',
+    1342 => 'Naga pedang', 1354 => 'Dinding api', 1382 => 'Peluru sihir'];
+/** Jenis data: judul, penjelasan, rentang ID untuk entri baru (null = tidak bisa ditambah). */
+const PAGES = [
+    'item' => ['Barang', 'Ramuan dan telur pet. Senjata dan baju belum didukung server.', [1000, 1999]],
+    'monster' => ['Monster', 'Kekuatan dan hadiah tiap monster. Supaya muncul, buat kelompoknya lalu taruh di peta atau dungeon.', [200, 899]],
+    'group' => ['Kelompok', 'Berapa monster dalam satu pertarungan, dan siapa yang membantu pemain.', [200, 899]],
+    'spawn' => ['Peta', 'Letak monster di tiap peta.', null],
+    'dungeon' => ['Dungeon', 'Dimasuki lewat Penjaga Kota di desa.', [Data::DUNGEON_FROM, Data::DUNGEON_TO]],
+    'quest' => ['Quest', 'Cerita, buruan, hadiah, dan urutan quest.', [40, 250]],
+    'skill' => ['Skill', 'Skill yang diajarkan guru di desa.', [700, 999]],
+    'npc' => ['NPC', 'Nama, ucapan, dan letak warga.', null],
+];
+
+/** Ubah isian formulir menjadi array data. Melempar InvalidArgumentException bila tidak sah. */
+function parseForm(string $kind, array $old, array $post): array
+{
+    $int = static function (string $label, mixed $v, int $min, int $max): int {
+        $n = filter_var(is_string($v) ? trim($v) : '', FILTER_VALIDATE_INT);
+        if ($n === false || $n < $min || $n > $max) {
+            throw new InvalidArgumentException("$label harus angka $min sampai $max.");
+        }
+        return $n;
+    };
+    $pick = static function (string $label, mixed $v, array $options): int {
+        if (!is_string($v) || !isset($options[$v])) {
+            throw new InvalidArgumentException("$label: pilihan tidak dikenal.");
+        }
+        return (int)$v;
+    };
+    $rows = static fn($v) => is_array($v) ? array_filter($v, static fn($r) => is_array($r) && ($r[0] ?? '') !== '') : [];
+    $out = [];
+    foreach (fields($kind) as $i => $f) {
+        [$label, $type] = $f;
+        $v = $post["f$i"] ?? null;
+        $out[$i] = match ($type) {
+            'fixed' => $old[$i],
+            'text', 'long' => (static function () use ($label, $v, $f): string {
+                $v = is_string($v) ? trim(str_replace("\r", '', $v)) : '';
+                if ($v === '' || !mb_check_encoding($v) || mb_strlen($v) > $f[2]) {
+                    throw new InvalidArgumentException("$label wajib diisi, maksimum $f[2] huruf.");
+                }
+                return $v;
+            })(),
+            'int' => $int($label, $v, $f[2], $f[3]),
+            'select' => $pick($label, $v, $f[2]),
+            'hunts' => array_map(static function ($r) use ($label, $pick, $int, $f): array {
+                $id = $pick($label, $r[0], $f[2]);
+                $name = preg_replace('/^.*\p{Han}\s*/u', '', Data::$monster[$id][0]);   // tanpa huruf Cina, sama seperti teks quest
+                return [$id, $name !== '' ? $name : Data::$monster[$id][0], $int('Jumlah buruan', $r[1] ?? '', 1, 99)];
+            }, array_slice(array_values($rows($v)), 0, 3)),
+            'attack' => ($v[0] ?? '') === '' ? null : [$pick('Jenis serangan', $v[0], ATTACKS), $pick('Sasaran', $v[1] ?? '', TARGETS),
+                $int('Biaya MP', $v[2] ?? '', 0, 1000), $pick('Animasi', $v[3] ?? '', ANIMATIONS)],
+            'spawns' => array_map(static fn($r) => [$pick($label, $r[0], $f[2]), $int('Posisi X', $r[1] ?? '', 0, 27), $int('Posisi Y', $r[2] ?? '', 0, 34)],
+                array_values($rows($v))),
+        };
+    }
+    if ($kind === 'spawn') {
+        return $out[0];
+    }
+    if ($kind === 'quest' && count(array_unique(array_column($out[8], 0))) !== count($out[8])) {
+        throw new InvalidArgumentException('Monster buruan tidak boleh sama dua kali.');
+    }
+    return $out;
+}

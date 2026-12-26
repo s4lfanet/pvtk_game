@@ -15,6 +15,7 @@ final class World
     public const NAMES = [self::VILLAGE => '世界村 Shijie Cun', self::GATE => '村口 Cunkou', self::HALL => '迎客殿 Yingke Dian',
         self::SQUARE => '神剑广场 Shenjian Guangchang', self::FOREST => '枫树林 Fengshu Lin'];
     private const RIVER_ROW = 19;           // sungai di bawah jembatan batu Shenjian Guangchang
+    private const ENTRIES = [self::VILLAGE => [13, 11], self::GATE => [14, 6], self::HALL => [13, 11], self::SQUARE => [13, 5], self::FOREST => [13, 5]];
     private const FENCE_ROW = 21;           // sungai pemisah desa dan lapangan (dua baris)
 
     // Indeks => ID gambar di /map/1.pd (ada di dalam APK)
@@ -193,10 +194,38 @@ final class World
         return !in_array($map, $east ? [self::GATE, self::FOREST] : [self::HALL, self::SQUARE], true);
     }
 
+    /** Peta asli yang bentuknya dipakai: dungeon meminjam bentuk peta lain. */
+    public static function theme(int $map): int
+    {
+        return Data::$dungeon[$map][4] ?? $map;
+    }
+
+    public static function name(int $map): string
+    {
+        return self::NAMES[$map] ?? Data::$dungeon[$map][0];
+    }
+
+    /** @return array{int,int} titik masuk dungeon */
+    public static function entry(int $map): array
+    {
+        return self::ENTRIES[self::theme($map)];
+    }
+
+    /** @return array{int,int} tempat penjaga pintu keluar dungeon */
+    public static function exit(int $map): array
+    {
+        [$x, $y] = self::entry($map);
+        return [$x + 2, $y];
+    }
+
+    public static function blocked(int $map, int $x, int $y): bool
+    {
+        return $x < 0 || $y < 0 || $x >= self::WIDTH || $y >= self::HEIGHT || isset(self::layout(self::theme($map))[1][$y * self::WIDTH + $x]);
+    }
+
     public static function canWalk(int $map, int $x, int $y): bool
     {
-        return isset(self::NAMES[$map]) && $x >= 0 && $y >= 0 && $x < self::WIDTH && $y < self::HEIGHT
-            && !isset(self::layout($map)[1][$y * self::WIDTH + $x]);
+        return (isset(self::NAMES[$map]) || Data::isDungeon($map)) && !self::blocked($map, $x, $y);
     }
 
     /** Lantai batu: pelataran, dan jembatan di atas sungai desa. */
@@ -245,8 +274,9 @@ final class World
     /** Byte peta untuk GameMap.fromBytes (di-gzip). */
     public static function map(int $map): string
     {
+        $name = self::name($map);
+        $map = self::theme($map);
         [$objects, $blocked] = self::layout($map);
-        $name = self::NAMES[$map];
         $b = pack('n', strlen($name)) . $name;                // DataInputStream.readUTF
         $b .= pack('C2', self::WIDTH, self::HEIGHT);
         $b .= pack('C', count(self::IMAGES));
@@ -300,7 +330,7 @@ final class World
     public static function writeMap(Packet $out, int $map): void
     {
         self::bytes($out, self::map($map));
-        $out->wStr(self::NAMES[$map])->wStr('')->wByte(0);
+        $out->wStr(self::name($map))->wStr('')->wByte(0);
     }
 
     /** Blok detail pemain; HP/MP selalu penuh. */

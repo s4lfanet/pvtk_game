@@ -56,3 +56,15 @@ Untuk pribadi dan teman dekat. Lalu lintas game tidak terenkripsi: pakai passwor
   serta telur elang (ID 30100) sebagai hadiah quest 21 dan 28. Buatan sendiri: tata peta, kekuatan monster, kalimat, urutan persis.
 - Pet: pakai telur dari tas, elang langsung terpasang. Ikut bertarung, mendapat EXP battle, levelnya tidak melewati level pemilik.
   Atributnya (src/Pets.php) buatan sendiri.
+
+## Panel admin
+
+`https://<IP>:8443`, dipasang oleh install.sh. Password ditampilkan sekali saat pemasangan pertama; ganti dengan `sudo pvtk-admin-password`.
+Sertifikatnya buatan sendiri, jadi browser memberi peringatan. Isi: pemain dan akun, barang, monster, kelompok, letak monster,
+dungeon, quest, skill, NPC, pengali EXP/silver, pengumuman, dan pendaftaran.
+
+- Nilai bawaan tetap di kode (src/); perubahan disimpan di tabel `game_data` dan `settings`, dan tetap ada setelah update.
+- Server memuat ulang data dalam 2 detik tanpa dimulai ulang. Data yang tidak konsisten ditolak (`Data::problem`).
+- Dungeon memakai bentuk peta yang ada (ID 100-139) dan dimasuki lewat Penjaga Kota di desa. Nama dan level bawaan mengikuti versi Cina;
+  monster dan angkanya buatan sendiri.
+- Uji: `tests/admin.php`.
