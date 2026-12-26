@@ -2,7 +2,7 @@
 use crate::{Core, data::Quest, db::{self, Actor}, gear, items, monsters, packet::Out, skills, stats, world};
 use anyhow::Result;
 use indexmap::IndexMap;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 const SIGN_SUBMIT: i64 = 1;
 const SIGN_DOING: i64 = 2;
@@ -14,6 +14,10 @@ const GUIDE_MISSION: i64 = 8192;
 struct Progress { done: bool, kills: [i64; 3] }
 type State = IndexMap<i64, Progress>;
 
+/// Hanya quest ini yang ditemani NPC (Barat: 10, 22, 25; Timur: 15, 19). Pilihan sendiri berdasar teks asli.
+const HELPED_QUESTS: [i64; 5] = [10, 22, 25, 15, 19];
+/// Mulai level ini tidak ada lagi pembantu.
+const HELP_BELOW_LEVEL: i64 = 10;
 /// Quest pertama: Barat di Desa (1), Timur di Shushan (14).
 fn first_quest(east: bool) -> i64 {
     if east { 14 } else { 1 }
@@ -123,6 +127,17 @@ impl Core<'_> {
         }
         Ok(())
     }
+    /// Monster quest berpembantu yang belum diselesaikan. Tidak menunggu quest diambil, karena klien
+    /// hanya memuat kelompok monster saat masuk peta atau bicara dengan NPC.
+    pub fn helped_monsters(self, a: &Actor) -> Result<HashSet<i64>> {
+        if a.level >= HELP_BELOW_LEVEL {
+            return Ok(HashSet::new());
+        }
+        let state = self.quest_state(a)?;
+        Ok(HELPED_QUESTS.iter().filter(|id| !state.get(*id).is_some_and(|s| s.done))
+            .filter_map(|id| self.data.quest.get(id)).filter(|q| open_to(q, a.east()))
+            .flat_map(|q| q.hunts.iter().map(|h| h.monster)).collect())
+    }
     /// Balasan 14501: semua quest milik NPC ini; syarat diperiksa klien.
     pub fn quest_offers(self, a: &Actor, npc: i64) -> Result<Out> {
         let mut list: Vec<_> = self.data.quest.iter().filter(|(_, q)| q.giver == npc && open_to(q, a.east())).collect();
@@ -135,7 +150,9 @@ impl Core<'_> {
         for (id, q) in list {
             out.block(&self.quest_bytes(*id, q, a, [0; 3]));
         }
-        out.b(0).b(0); // grup monster, monster
+        // kirim ulang kelompok di peta ini supaya pembantu ikut muncul/hilang tanpa pindah peta
+        crate::monsters::write_groups(&mut out, self.data, a.map, &self.helped_monsters(a)?);
+        out.b(0); // tanpa monster baru
         Ok(out)
     }
     pub fn accept_quest(self, a: &Actor, npc: i64, id: i64) -> Result<Out> {

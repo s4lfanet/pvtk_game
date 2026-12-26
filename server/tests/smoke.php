@@ -182,6 +182,28 @@ $r = call((new Packet(10506))->wShort(2)->wByte(0)->wByte(0)->wInt(64));
 file_put_contents(sys_get_temp_dir() . '/pvtk_lompat.bin', $r->encode());
 check('pindah ke Cổng Làng', $r->byte() === 0 && $r->int() === 2 && $r->byte() === 14 && $r->byte() === 6);
 check('selesai quest 7', $q(14503, 20, 7)->byte() === 0);
+// pembantu: hanya quest tertentu dan hanya di bawah level 10 (kelompok dikirim ulang di balasan 14501)
+$pembantu = static function () use ($actor): array {
+    $r = call((new Packet(14501))->wShort(21)->wByte(0)->wByte(0));
+    for ($n = $r->byte(); $n > 0; $n--) {
+        for ($len = ($r->byte() << 16) | $r->short(); $len > 0; $len--) $r->byte();
+    }
+    $hasil = [];
+    for ($n = $r->byte(); $n > 0; $n--) {
+        $id = $r->short(); $r->byte(); $r->short(); $flag = $r->byte();
+        for ($i = 0; $i < 10; $i++) $r->short();
+        $hasil[$id] = 0;
+        if ($flag & 2) { $hasil[$id] = $r->short(); $r->short(); $r->short(); $r->short(); }
+    }
+    return $hasil;
+};
+$lv = new PDO('sqlite:' . (getenv('PVTK_DB') ?: '/tmp/t.sqlite'));
+$asal = (int)$lv->query("SELECT level FROM actors WHERE id=$actor")->fetchColumn();
+$g = $pembantu();
+check('Jenny membantu quest 10, bukan quest 9', $g[5] === 20 && $g[4] === 0 && $g[6] === 0);
+$lv->exec("UPDATE actors SET level=10 WHERE id=$actor");
+check('mulai Lv 10 tidak ada pembantu', array_sum($pembantu()) === 0);
+$lv->exec("UPDATE actors SET level=$asal WHERE id=$actor");
 foreach ([[8, 20, 21, 0, 0], [9, 21, 21, 4, 5], [10, 21, 21, 5, 4], [11, 21, 20, 6, 3]] as [$id, $from, $to, $group, $need]) {
     check("ambil quest $id", $q(14502, $from, $id)->byte() === 0);
     for ($i = 0; $i < $need; $i++) {

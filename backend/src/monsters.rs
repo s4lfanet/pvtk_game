@@ -160,15 +160,17 @@ fn groups_at(d: &Data, map: i64) -> impl Iterator<Item = (i64, &crate::data::Gro
     let here: HashSet<i64> = d.spawns(map).iter().map(|s| s.group).collect();
     d.group.iter().filter(move |(id, _)| here.contains(id)).map(|(id, g)| (*id, g))
 }
-pub fn write_groups(p: &mut Out, d: &Data, map: i64) {
+/// `helped`: monster yang saat ini boleh ditemani pembantu (lihat Quests::helped_monsters).
+pub fn write_groups(p: &mut Out, d: &Data, map: i64, helped: &HashSet<i64>) {
     p.b(groups_at(d, map).count() as i64);
     for (id, g) in groups_at(d, map) {
-        p.s(id).b(0).s(0).b(if g.helper != 0 { 2 } else { 0 }); // tipe, grup lanjutan, flag (2 = ada NPC)
+        let helper = if helped.contains(&g.monster) { g.helper } else { 0 };
+        p.s(id).b(0).s(0).b(if helper != 0 { 2 } else { 0 }); // tipe, grup lanjutan, flag (2 = ada NPC)
         for pos in 0..10 {
             p.s(if positions(g.count).contains(&pos) { g.monster } else { 0 });
         }
-        if g.helper != 0 {
-            p.s(g.helper).s(0).s(0).s(0);
+        if helper != 0 {
+            p.s(helper).s(0).s(0).s(0);
         }
     }
 }

@@ -310,7 +310,7 @@ impl Game {
             monsters::write_npcs(out, &self.data, a.map, &self.core().sign_map(a)?, self.core().is_newbie(a)?, a.east());
         }
         if flag & 2048 != 0 {
-            monsters::write_groups(out, &self.data, a.map);
+            monsters::write_groups(out, &self.data, a.map, &self.core().helped_monsters(a)?);
         }
         if flag & 4096 != 0 {
             monsters::write_types(out, &self.data, a.map);
