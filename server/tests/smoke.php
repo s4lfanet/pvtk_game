@@ -159,10 +159,13 @@ file_put_contents(sys_get_temp_dir() . '/pvtk_timur.bin', $w->encode());
 check('karakter Timur masuk dunia', $w->byte() === 0);
 check('peta awal Timur: desa', (int)$dbh->query("SELECT map FROM actors WHERE id=$actor")->fetchColumn() === 1);
 $desa($rantai, 'Timur:');
+check('Timur tidak bisa ambil quest Barat', $q(14502, 6, 7)->byte() === 1);
+$o = call((new Packet(14501))->wShort(6)->wByte(0)->wByte(0));
+check('Trưởng Thôn menawarkan quest Timur saja (1 dan 14)', $o->byte() === 2);
 check('Timur tidak bisa ke Cổng Làng', call((new Packet(10506))->wShort(2)->wByte(0)->wByte(0)->wInt(64))->byte() !== 0);
 $r = call((new Packet(10506))->wShort(3)->wByte(0)->wByte(0)->wInt(64));
 check('Timur pindah ke Điện Đón Khách', $r->byte() === 0 && $r->int() === 3 && $r->byte() === 13 && $r->byte() === 11);
-foreach ([[14, 31, 30, 0, 0], [15, 30, 30, 7, 4], [16, 30, 31, 0, 0], [17, 31, 32, 8, 5], [18, 32, 33, 9, 4], [19, 33, 30, 10, 1]] as [$id, $from, $to, $group, $need]) {
+foreach ([[14, 6, 30, 0, 0], [15, 30, 30, 7, 4], [16, 30, 31, 0, 0], [17, 31, 32, 8, 5], [18, 32, 33, 9, 4], [19, 33, 30, 10, 1]] as [$id, $from, $to, $group, $need]) {
     check("Timur: ambil quest $id", $q(14502, $from, $id)->byte() === 0);
     for ($i = 0; $group && $i < $need; $i++) {
         fwrite($s, (new Packet(12501))->encode());

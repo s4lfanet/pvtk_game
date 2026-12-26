@@ -40,7 +40,7 @@ final class Monsters
 
     // peta => [groupId, gx, gy]; ID NPC monster = urutan + 1
     private const SPAWNS = [
-        World::VILLAGE => [[11, 8, 24], [12, 19, 24], [1, 6, 28], [2, 21, 28], [3, 14, 29]],   // maksimum 5: ID NPC warga mulai 6
+        World::VILLAGE => [[11, 8, 24], [12, 19, 24]],   // hanya monster tutorial; maksimum 5: ID NPC warga mulai 6
         World::GATE => [[4, 7, 9], [4, 19, 9], [4, 9, 15], [4, 18, 17], [5, 5, 19], [5, 23, 12], [6, 6, 32], [6, 13, 32]],
         World::HALL => [[7, 7, 22], [7, 20, 22], [8, 6, 17], [8, 21, 17], [9, 8, 29], [9, 19, 29], [10, 14, 31]],
     ];

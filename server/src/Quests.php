@@ -16,7 +16,7 @@ final class Quests
 
     // quest => quest yang harus selesai lebih dulu (0 = tanpa syarat). 1-6 dan 13 desa (semua), 7-11 Barat, 14-19 Timur.
     private const PREV = [1 => 0, 2 => 1, 3 => 2, 4 => 3, 5 => 4, 6 => 5, 13 => 6, 7 => 13, 8 => 7, 9 => 8, 10 => 9, 11 => 10,
-        14 => 0, 15 => 14, 16 => 15, 17 => 16, 18 => 17, 19 => 18];
+        14 => 13, 15 => 14, 16 => 15, 17 => 16, 18 => 17, 19 => 18];
 
     // id => [judul, NPC pemberi, NPC tujuan, ringkasan, tawaran, ucapan selesai, exp, silver, [monster, nama, jumlah]|null]
     private const LIST = [
@@ -58,8 +58,8 @@ final class Quests
             'Masih ada Xác Thối di ujung selatan. Habisi 3 ekor, lalu kabari Quân Ca.',
             'Cổng Làng sudah aman. Terima kasih, pahlawan!', 2100, 700, [6, 'Xác Thối', 3]],
         // faksi Timur
-        14 => ['Undangan Thục Sơn', self::ELDER, self::ZIYAN, 'Temui Tử Yên.',
-            'Selamat datang, {1}! Terima kasih sudah datang ke pertemuan para pendekar. Tử Yên akan memandumu.',
+        14 => ['Undangan Thục Sơn', self::CHIEF, self::ZIYAN, 'Cari Tử Yên di Điện Đón Khách.',
+            'Thục Sơn mengundang para pendekar. Temui Hiên Tỷ di barat daya, lalu cari Tử Yên.',
             'Kamu tamu yang dinanti. Ikutlah denganku.', 100, 100, null],
         15 => ['Panah Mendadak', self::ZIYAN, self::ZIYAN, 'Kalahkan 4 Xạ Thủ Tập Kích.',
             'Awas! Ada pemanah menyerang kita. Kalahkan 4 Xạ Thủ Tập Kích di jalan selatan.',
@@ -87,11 +87,26 @@ final class Quests
     {
     }
 
-    /** @return array<int,array{done:int,kills:int}> */
+    /** 7-11 khusus Barat, 14-19 khusus Timur, sisanya (desa) untuk semua. */
+    private static function allowed(int $id, bool $east): bool
+    {
+        return $id >= 14 ? $east : ($id < 7 || $id > 11 || !$east);
+    }
+
+    private function isEast(int $actor): bool
+    {
+        return World::isEastern((int)$this->db->run('SELECT job FROM actors WHERE id=?', [$actor])->fetchColumn());
+    }
+
+    /** @return array<int,array{done:int,kills:int}> quest faksi lain (data lama) diabaikan */
     private function state(int $actor): array
     {
         $out = [];
-        foreach ($this->db->run('SELECT quest_id, done, kills FROM quests WHERE actor_id=?', [$actor]) as $r) {
+        $east = $this->isEast($actor);
+        foreach ($this->db->run('SELECT quest_id, done, kills FROM quests WHERE actor_id=?', [$actor])->fetchAll() as $r) {
+            if (!self::allowed((int)$r['quest_id'], $east)) {
+                continue;
+            }
             $out[(int)$r['quest_id']] = ['done' => (int)$r['done'], 'kills' => (int)$r['kills']];
         }
         return $out;
@@ -107,6 +122,7 @@ final class Quests
     public function signs(int $actor): array
     {
         $state = $this->state($actor);
+        $east = $this->isEast($actor);
         $signs = array_fill_keys(self::PEOPLE, 0);
         $rank = [0 => 0, self::SIGN_DOING => 1, self::SIGN_AVAILABLE => 2, self::SIGN_SUBMIT => 3];
         $mark = static function (int $npc, int $sign) use (&$signs, $rank): void {
@@ -117,7 +133,7 @@ final class Quests
         foreach (self::LIST as $id => $q) {
             $s = $state[$id] ?? null;
             if ($s === null) {
-                if (self::ready($state, $id)) {
+                if (self::allowed($id, $east) && self::ready($state, $id)) {
                     $mark($q[1], self::SIGN_AVAILABLE);
                 }
             } elseif (!$s['done']) {
@@ -131,7 +147,7 @@ final class Quests
     public function isNewbie(int $actor): bool
     {
         $s = $this->state($actor);
-        return !isset($s[1]) && !isset($s[14]);
+        return !isset($s[1]);
     }
 
     public function writeSigns(Packet $p, int $actor): Packet
@@ -196,9 +212,11 @@ final class Quests
     }
 
     /** Balasan 14501: semua quest milik NPC ini; syarat diperiksa klien. */
-    public function offers(int $npc): Packet
+    public function offers(int $actor, int $npc): Packet
     {
-        $ids = array_keys(array_filter(self::LIST, static fn($q) => $q[1] === $npc));
+        $east = $this->isEast($actor);
+        $ids = array_values(array_filter(array_keys(self::LIST),
+            static fn($id) => self::LIST[$id][1] === $npc && self::allowed($id, $east)));
         $out = (new Packet(14501))->wByte(count($ids));
         foreach ($ids as $id) {
             World::bytes($out, self::blob($id, 0));
@@ -210,7 +228,7 @@ final class Quests
     {
         $state = $this->state($actor);
         if (!isset(self::LIST[$id]) || self::LIST[$id][1] !== $npc || isset($state[$id])
-            || !self::ready($state, $id)) {
+            || !self::allowed($id, $this->isEast($actor)) || !self::ready($state, $id)) {
             return (new Packet(14502))->wByte(1)->wStr('Quest belum bisa diambil');
         }
         $this->db->run('INSERT INTO quests(actor_id, quest_id) VALUES(?,?)', [$actor, $id]);

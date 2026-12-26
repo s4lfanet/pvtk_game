@@ -291,7 +291,7 @@ final class GameServer
         }
         $actor = $conn['actor'];
         return match ($p->type) {
-            14501 => $this->quests->offers($p->short()),
+            14501 => $this->quests->offers($actor, $p->short()),
             14502 => $this->quests->accept($actor, $p->short(), $p->short()),
             14503 => $this->quests->submit($actor, $p->short(), $p->short()),
             14504 => $this->quests->abandon($actor, $p->short()),
