@@ -14,6 +14,10 @@ const GUIDE_MISSION: i64 = 8192;
 struct Progress { done: bool, kills: [i64; 3] }
 type State = IndexMap<i64, Progress>;
 
+/// Tutorial (buatan sendiri, Barat | Timur): hadiah senjata, lalu wajib memakainya, lalu wajib belajar 1 skill.
+const WEAPON_GIFT: [i64; 2] = [2, 14]; // teks asli: perlengkapan diambil lagi dari Donghai
+const NEEDS_WEAPON: [i64; 2] = [3, 15];
+const NEEDS_SKILL: [i64; 2] = [13, 16];
 /// Hanya quest ini yang ditemani NPC (Barat: 10, 22, 25; Timur: 15, 19). Pilihan sendiri berdasar teks asli.
 const HELPED_QUESTS: [i64; 5] = [10, 22, 25, 15, 19];
 /// Mulai level ini tidak ada lagi pembantu.
@@ -45,8 +49,9 @@ impl Core<'_> {
         Ok(rows.into_iter().filter(|(id, _)| self.data.quest.get(id).is_some_and(|q| open_to(q, a.east()))).collect())
     }
     /// ID semua barang hadiah quest untuk kelas ini.
-    fn quest_gifts(self, q: &Quest, job: i64) -> Vec<i64> {
-        [q.item].iter().chain(&q.gear).copied().filter(|g| *g != 0 && self.data.goods.contains_key(g) && self.data.equip.get(g).is_none_or(|e| gear::fits(e, job))).collect()
+    fn quest_gifts(self, id: i64, q: &Quest, job: i64) -> Vec<i64> {
+        let weapon = if WEAPON_GIFT.contains(&id) { gear::class_weapon(job) } else { 0 };
+        [weapon, q.item].iter().chain(&q.gear).copied().filter(|g| *g != 0 && self.data.goods.contains_key(g) && self.data.equip.get(g).is_none_or(|e| gear::fits(e, job))).collect()
     }
     /// ID NPC => tanda (0 = tanpa tanda), urut menurut daftar NPC.
     fn signs(self, a: &Actor) -> Result<IndexMap<i64, i64>> {
@@ -61,7 +66,7 @@ impl Core<'_> {
         for (id, q) in &self.data.quest {
             match state.get(id) {
                 None if a.level >= q.level && open_to(q, a.east()) && ready(&state, q) => mark(q.giver, SIGN_AVAILABLE),
-                Some(s) if !s.done => mark(q.target, if hunted(q, s.kills) { SIGN_SUBMIT } else { SIGN_DOING }),
+                Some(s) if !s.done => mark(q.target, if hunted(q, s.kills) && self.lacking(a, *id)?.is_none() { SIGN_SUBMIT } else { SIGN_DOING }),
                 _ => {}
             }
         }
@@ -89,7 +94,7 @@ impl Core<'_> {
         let mut b = Out::default();
         b.s(id).utf(&q.title).b(1).utf(&q.summary).utf(&q.offer).s(SHOW_GUIDE | if id == first_quest(a.east()) { GUIDE_MISSION } else { 0 }).s(map).b(q.target).s(map).b(x).b(y)
             .utf(&q.offer).utf(&q.summary).utf(&q.done).i(self.data.high_exp(q.exp, a.level)).s(0).s(q.silver);
-        let gifts = self.quest_gifts(q, a.job); // hadiah barang; tidak ada barang pilihan
+        let gifts = self.quest_gifts(id, q, a.job); // hadiah barang; tidak ada barang pilihan
         b.b(gifts.len() as i64);
         for id in gifts {
             let g = &self.data.goods[&id];
@@ -104,7 +109,12 @@ impl Core<'_> {
         if q.level > 1 {
             condition(&mut b, 1, |c| { c.b(q.level); });
         }
-        b.b(q.hunts.len() as i64);
+        let weapon = gear::class_weapon(a.job);
+        let wear = NEEDS_WEAPON.contains(&id) && self.data.goods.contains_key(&weapon);
+        b.b(q.hunts.len() as i64 + wear as i64);
+        if wear { // CONDITION_EQUIP_ITEM: diperiksa klien juga
+            condition(&mut b, 8, |c| { c.i(weapon).utf(&self.data.goods[&weapon].name); });
+        }
         for (h, k) in q.hunts.iter().zip(kills) {
             condition(&mut b, 2, |c| { c.s(h.monster).utf(&h.name).b(h.count).b(k.min(h.count)); });
         }
@@ -137,6 +147,19 @@ impl Core<'_> {
         Ok(HELPED_QUESTS.iter().filter(|id| !state.get(*id).is_some_and(|s| s.done))
             .filter_map(|id| self.data.quest.get(id)).filter(|q| open_to(q, a.east()))
             .flat_map(|q| q.hunts.iter().map(|h| h.monster)).collect())
+    }
+    /// Syarat tutorial di luar buruan. @return pesan bila belum terpenuhi
+    fn lacking(self, a: &Actor, id: i64) -> Result<Option<&'static str>> {
+        if NEEDS_WEAPON.contains(&id) {
+            let worn = db::number(self.db, "SELECT COUNT(*) FROM items WHERE actor_id=? AND slot<? AND item_id=?", [a.id, items::FIRST_SLOT, gear::class_weapon(a.job)])?;
+            if worn == 0 {
+                return Ok(Some("Equip your weapon from the bag first"));
+            }
+        }
+        if NEEDS_SKILL.contains(&id) && db::number(self.db, "SELECT COUNT(*) FROM skills WHERE actor_id=?", [a.id])? == 0 {
+            return Ok(Some("Learn a skill from a mentor first"));
+        }
+        Ok(None)
     }
     /// Balasan 14501: semua quest milik NPC ini; syarat diperiksa klien.
     pub fn quest_offers(self, a: &Actor, npc: i64) -> Result<Out> {
@@ -180,7 +203,10 @@ impl Core<'_> {
         let (Some(q), Some(_)) = (self.data.quest.get(&id), progress.filter(|s| !s.done && self.data.quest.get(&id).is_some_and(|q| q.target == npc && hunted(q, s.kills)))) else {
             return Ok(Out::refuse(14503, 1, "The quest is not finished"));
         };
-        let gifts = self.quest_gifts(q, a.job);
+        if let Some(why) = self.lacking(a, id)? {
+            return Ok(Out::refuse(14503, 1, why));
+        }
+        let gifts = self.quest_gifts(id, q, a.job);
         if self.free_count(a.id)? < gifts.len() as i64 {
             return Ok(Out::refuse(14503, 1, format!("Bag is full, free {} slots first", gifts.len())));
         }

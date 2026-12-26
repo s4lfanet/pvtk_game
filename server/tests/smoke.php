@@ -108,6 +108,16 @@ call((new Packet(12005))->wShort(1)->wInt(3)->wByte(1)->wByte(0));
 file_put_contents(sys_get_temp_dir() . '/pvtk_enter.bin', call((new Packet(2))->wInt($actor))->encode());
 
 // --- rantai quest ---
+$sql = new PDO('sqlite:' . (getenv('PVTK_DB') ?: '/tmp/t.sqlite'), null, null, [PDO::ATTR_TIMEOUT => 5]);
+$siapkan = static function (int $quest) use ($s, $sql): void {
+    global $actor, $q;
+    if ($quest === 3 || $quest === 15) { // wajib memakai senjata hadiah quest
+        check("quest $quest: senjata belum dipakai, ditolak", $q(14503, $quest === 3 ? 13 : 30, $quest)->byte() === 1);
+        $slot = (int)$sql->query("SELECT slot FROM items WHERE actor_id=$actor AND item_id IN (45101,20005,20400) AND slot>=30")->fetchColumn();
+        check("quest $quest: senjata hadiah ada di tas", $slot >= 30);
+        fwrite($s, (new Packet(12001))->wByte(0)->wByte(1)->wShort($slot)->wByte(255)->encode());
+    }
+};
 $q = static fn(int $t, int $npc, int $id) => $t === 14503
     ? call((new Packet($t))->wShort($npc)->wShort($id)->wInt(-1))
     : call((new Packet($t))->wShort($npc)->wShort($id));
@@ -115,6 +125,10 @@ $rantai = [[1, 6, 7, 0, 0], [2, 7, 13, 0, 0], [3, 13, 13, 11, 1], [4, 13, 8, 0, 
 $desa = static function (array $steps, string $label) use ($q, $s, $report): void {
     foreach ($steps as [$id, $from, $to, $group, $need]) {
         check("$label ambil quest $id", $q(14502, $from, $id)->byte() === 0);
+        if ($id === 3) {
+            global $siapkan;
+            $siapkan(3);
+        }
         if ($group) {
             check("$label quest $id belum berburu ditolak", $q(14503, $to, $id)->byte() === 1);
             fwrite($s, (new Packet(12501))->encode());
@@ -131,7 +145,13 @@ $desa = static function (array $steps, string $label) use ($q, $s, $report): voi
             fwrite($s, (new Packet(11004))->encode());
             check("$label jalan otomatis hanya sekali", baca()->type === 12049);
         }
+        if ($id === 13) { // wajib punya 1 skill; dipinjam lewat database supaya uji toko skill tetap dari nol
+            global $sql, $actor;
+            check("$label belum belajar skill, ditolak", $q(14503, $to, $id)->byte() === 1);
+            $sql->exec("INSERT INTO skills VALUES($actor,1,1)");
+        }
         check("$label selesai quest $id", $q(14503, $to, $id)->byte() === 0);
+        if ($id === 13) $sql->exec("DELETE FROM skills WHERE actor_id=$actor AND skill_id=1");
     }
 };
 $offer = call((new Packet(14501))->wShort(6)->wByte(0)->wByte(0));
@@ -416,6 +436,11 @@ check('guru Hero ada di Shushan', ($r = call((new Packet(14001))->wShort(1)))->s
 check('Timur tidak bisa ke Cổng Làng', call((new Packet(10506))->wShort(2)->wByte(0)->wByte(0)->wInt(64))->byte() !== 0);
 foreach ([[14, 31, 30, 0, 0], [15, 30, 30, 7, 4], [16, 30, 31, 0, 0], [17, 31, 32, 8, 5], [18, 32, 33, 9, 4], [19, 33, 30, 10, 1]] as [$id, $from, $to, $group, $need]) {
     check("Timur: ambil quest $id", $q(14502, $from, $id)->byte() === 0);
+    $siapkan($id);
+    if ($id === 16) {
+        check('Timur: belum belajar skill, ditolak', $q(14503, $to, $id)->byte() === 1);
+        $sql->exec("INSERT INTO skills VALUES($actor,1,1)");
+    }
     for ($i = 0; $group && $i < $need; $i++) {
         fwrite($s, (new Packet(12501))->encode());
         usleep(1050000);

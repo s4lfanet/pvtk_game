@@ -49,6 +49,15 @@ fn strike(kind: i64) -> (i64, i64) {
 pub fn fits(g: &Equip, job: i64) -> bool {
     g.job == 0 || g.job == job || (g.job == 5 && (job == 2 || job == 4))
 }
+/// Senjata Lv 1 tiap kelas (0 = tidak ada).
+pub fn class_weapon(job: i64) -> i64 {
+    match job {
+        1 => 45101,
+        2 | 4 => 20005,
+        3 => 20400,
+        _ => 0,
+    }
+}
 /// Syarat atribut dari kartu asli: STR, CON, AGI, INT, WIS menurut kelas dan level.
 fn needs(g: &Equip) -> [i64; 5] {
     let l = g.level;
@@ -153,12 +162,10 @@ impl<'a> Core<'a> {
     /// Senjata pertama, langsung terpasang. Wajib ada: di rumus klien, akurasi serangan fisik berasal dari senjata
     /// (tanpa senjata hampir selalu meleset). Diberikan sekali per karakter, termasuk karakter lama.
     pub fn starter(self, a: &Actor) -> Result<()> {
-        let weapon = match a.job {
-            1 => 45101,
-            2 | 4 => 20005,
-            3 => 20400,
-            _ => return Ok(()),
-        };
+        let weapon = class_weapon(a.job);
+        if weapon == 0 {
+            return Ok(());
+        }
         if a.armed || self.free_slot(a.id)?.is_none() {
             return Ok(());
         }
