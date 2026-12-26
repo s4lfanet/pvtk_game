@@ -94,3 +94,10 @@ dan yang buatan sendiri dijelaskan di awal berkas. Quest dungeon diberikan Kapte
 Nomor untuk data baru dari panel: quest 40-149, monster dan kelompok 200-899, skill 1000-1499, perlengkapan 46000-46999.
 
 Pengaturan **EXP mulai level 30** (bawaan 300%) mengalikan EXP pertarungan dan quest untuk karakter level 30 ke atas.
+
+## Tampilan panel dan gambar
+
+- Tampilan panel: React di `panel/`. Hasil jadinya ada di `server/admin/web`, jadi VPS tidak perlu Node. Setelah mengubahnya: `cd panel && npm ci && npm run build`.
+- API panel: `server/admin/index.php` (JSON di `/api/...`), pemeriksa isian: `server/admin/fields.php`.
+- Gambar item, monster, NPC, efek, dan peta diambil dari APK sendiri: `python3 alat/buat-gambar.py PVTK_English.apk`, lalu unggah `gambar-pvtk.json` lewat **Pengaturan > Gambar dari APK**.
+  Berkas itu tidak disimpan di repo.

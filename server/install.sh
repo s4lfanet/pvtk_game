@@ -13,7 +13,11 @@ install -d /opt/pvtk /opt/pvtk/src /opt/pvtk/admin
 install -d -o pvtk -g pvtk -m 750 /var/lib/pvtk
 install -m 644 "$SRC"/{server,config,adduser,admin-password}.php /opt/pvtk/
 install -m 644 "$SRC"/src/*.php /opt/pvtk/src/
-install -m 644 "$SRC"/admin/* /opt/pvtk/admin/
+rm -rf /opt/pvtk/admin/*
+install -m 644 "$SRC"/admin/*.php /opt/pvtk/admin/
+install -d /opt/pvtk/admin/web/assets
+install -m 644 "$SRC"/admin/web/index.html /opt/pvtk/admin/web/
+install -m 644 "$SRC"/admin/web/assets/* /opt/pvtk/admin/web/assets/
 install -d -o pvtk -g pvtk -m 700 /var/lib/pvtk/sessions
 cat > /etc/systemd/system/pvtk.service <<UNIT
 [Unit]
@@ -47,7 +51,7 @@ User=pvtk
 Environment=PVTK_IP=$HOST
 Environment=PVTK_DB=/var/lib/pvtk/pvtk.sqlite
 Environment=PVTK_ADMIN_TLS=1
-ExecStart=/usr/bin/php -d session.save_path=/var/lib/pvtk/sessions -d session.gc_probability=1 -d opcache.lockfile_path=/var/lib/pvtk -d display_errors=0 -d log_errors=1 -S 127.0.0.1:38090 -t /opt/pvtk/admin /opt/pvtk/admin/index.php
+ExecStart=/usr/bin/php -d session.save_path=/var/lib/pvtk/sessions -d session.gc_probability=1 -d post_max_size=16M -d opcache.lockfile_path=/var/lib/pvtk -d display_errors=0 -d log_errors=1 -S 127.0.0.1:38090 -t /opt/pvtk/admin /opt/pvtk/admin/index.php
 Restart=on-failure
 NoNewPrivileges=yes
 ProtectSystem=strict
@@ -76,7 +80,7 @@ echo "Panel admin: https://$HOST:30000   (atau https://$HOST:8443)"
 echo "Selesai. Log: journalctl -u pvtk -f"
 
 sleep 2
-CODE="$(curl -ks -o /dev/null -w '%{http_code}' --max-time 8 https://127.0.0.1:30000/ || true)"
+CODE="$(curl -ks -o /dev/null -w '%{http_code}' --max-time 8 https://127.0.0.1:30000/api/sesi || true)"
 if [ "$CODE" = 200 ]; then echo "PANEL SIAP: buka https://$HOST:30000"
 elif [ -f /var/lib/pvtk/panel-ip ]; then echo "Panel dibatasi untuk IP $(cat /var/lib/pvtk/panel-ip), jadi tidak bisa diuji dari dalam VPS."
 else

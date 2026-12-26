@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 // Panel admin + pengaruhnya ke server game. Butuh kedua server hidup dengan PVTK_DB yang sama:
-//   php -S 127.0.0.1:8090 -t admin admin/index.php
+//   php -S 127.0.0.1:38090 -t admin admin/index.php
 // Pakai: PVTK_DB=... php tests/admin.php <password admin>
 foreach (['Packet', 'Database', 'World', 'Stats', 'Data', 'Monsters', 'Pets', 'Gear', 'Library', 'Items', 'Quests', 'Sprites', 'Skills'] as $f) {
     require __DIR__ . "/../src/$f.php";
@@ -9,69 +9,72 @@ foreach (['Packet', 'Database', 'World', 'Stats', 'Data', 'Monsters', 'Pets', 'G
 $db = new Database(getenv('PVTK_DB'));
 const PAGES_TEST = ['item' => [1, 30100], 'equip' => [2101, 20400, 31000, 45301], 'monster' => [4, 7, 60], 'group' => [5, 36], 'spawn' => [1, 2, 3, 4, 5], 'npc' => [6, 18],
     'quest' => [1, 9, 21, 25, 31, 150, 172], 'skill' => [301, 304, 405, 618], 'dungeon' => [100, 101, 102], 'pet' => [1, 12], 'petskill' => [5000, 5308, 5402, 800]];
-$cookie = '';
-function web(string $query, ?array $post = null): string
+$cookie = $csrf = '';
+/** Panggil API panel. Jawaban ditambah 'status' (kode HTTP). */
+function web(string $path, string $method = 'GET', mixed $body = null): array
 {
-    global $cookie;
-    static $csrf = '';
-    $http = ['ignore_errors' => true, 'follow_location' => 0, 'header' => "Cookie: $cookie\r\n"];
-    if ($post !== null) {
-        $http = ['method' => 'POST', 'content' => http_build_query($post + ['csrf' => $csrf]),
-            'header' => "Cookie: $cookie\r\nContent-Type: application/x-www-form-urlencoded\r\n"] + $http;
+    global $cookie, $csrf;
+    $http = ['ignore_errors' => true, 'method' => $method, 'header' => "Cookie: $cookie\r\nX-CSRF: $csrf\r\nContent-Type: application/json\r\n"];
+    if ($body !== null) {
+        $http['content'] = is_string($body) ? $body : json_encode($body);
     }
-    $body = file_get_contents("http://127.0.0.1:8090/?$query", false, stream_context_create(['http' => $http]));
-    $next = null;
+    $answer = file_get_contents("http://127.0.0.1:38090/api/$path", false, stream_context_create(['http' => $http]));
     foreach ($http_response_header as $line) {
         if (preg_match('/^Set-Cookie: (pvtk_admin=[^;]+)/i', $line, $m)) {
             $cookie = $m[1];
         }
-        if (preg_match('/^Location: \?(.*)/i', $line, $m)) {
-            $next = $m[1];
-        }
     }
-    if (preg_match('/name="csrf" value="(\w+)"/', $body, $m)) {
-        $csrf = $m[1];
-    }
-    return $next === null ? $body : web($next);
+    $data = json_decode($answer, true) ?? [];
+    $csrf = $data['csrf'] ?? $csrf;
+    return $data + ['pesan' => '', 'salah' => '', 'status' => (int)explode(' ', $http_response_header[0])[1]];
 }
 function check(string $label, bool $ok): void
 {
     echo ($ok ? 'OK   ' : 'GAGAL') . " $label\n";
     if (!$ok) exit(1);
 }
-/** Isian formulir dari data yang tersimpan. */
-function form(string $kind, array $row): array
+/** Isian formulir dari data yang tersimpan; $change = kolom yang diganti. */
+function form(string $kind, array $row, array $change = []): array
 {
+    if ($kind === 'spawn') {
+        return ['isi' => [$row]];
+    }
     $out = [];
     foreach ($row as $i => $v) {
-        $out["f$i"] = $kind === 'quest' && $i === 8 ? array_map(static fn($h) => [$h[0], $h[2]], $v) : ($v ?? ['']);
+        $out[$i] = $kind === 'quest' && $i === 8 ? array_map(static fn($h) => [$h[0], $h[2]], $v) : ($v ?? ['']);
     }
-    return $out;
+    return ['isi' => $change + $out];
 }
 
-check('tanpa login ditolak', str_contains(web('p=item'), 'Password admin'));
-check('password salah', str_contains(web('', ['password' => 'x']), 'Password salah'));
-check('login', str_contains(web('', ['password' => $argv[1]]), 'Pemain'));
-check('CSRF ditolak', str_contains(web('p=settings', ['csrf' => 'palsu', 'exp' => 5]), 'Sesi berakhir'));
+check('berkas tampilan ada', str_contains(file_get_contents('http://127.0.0.1:38090/'), 'id="root"') && is_file(__DIR__ . '/../admin/web/index.html'));
+check('berkas server tidak terbuka', !str_contains((string)@file_get_contents('http://127.0.0.1:38090/fields.php', false, stream_context_create(['http' => ['ignore_errors' => true]])), 'parseForm'));
+check('tanpa login ditolak', web('sesi')['masuk'] === false && web('semua')['status'] === 401 && web('data/item/1', 'DELETE')['status'] === 401 && web('gambar', 'PUT', '{}')['status'] === 401);
+check('password salah', web('masuk', 'POST', ['password' => 'x'])['salah'] === 'Password salah.');
+check('login', web('masuk', 'POST', ['password' => $argv[1]])['status'] === 200 && web('sesi')['masuk'] === true);
+[$keep, $csrf] = [$csrf, 'palsu'];
+check('CSRF ditolak', web('setelan', 'PUT', ['exp' => 5])['status'] === 419);
+$csrf = $keep;
 Data::load($db);
+$all = web('semua');
 foreach (array_keys(PAGES_TEST) as $kind) {                 // setiap entri bawaan bisa dibuka dan disimpan tanpa berubah
-    check("daftar $kind", str_contains(web("p=$kind"), '<table>'));
+    check("daftar $kind", array_column($all['data'][$kind], 1, 0) == Data::${$kind});
     foreach (PAGES_TEST[$kind] as $id) {
         $row = Data::${$kind}[$id];
-        $r = web("p=$kind&id=$id", $kind === 'spawn' ? ['f0' => $row] : form($kind, $row));
-        check("simpan $kind $id", str_contains($r, 'Tersimpan'));
+        check("simpan $kind $id", str_contains(web("data/$kind/$id", 'PUT', form($kind, $row))['pesan'], 'Tersimpan'));
         $saved = json_decode($db->run('SELECT json FROM game_data WHERE kind=? AND id=?', [$kind, $id])->fetchColumn(), true);
-        check("isi $kind $id tetap", $saved == $row);
-        check("kembalikan $kind $id", str_contains(web("p=$kind&id=$id", ['do' => 'reset']), 'Dikembalikan'));
+        check("isi $kind $id tetap", $saved === $row);
+        check("kembalikan $kind $id", str_contains(web("data/$kind/$id", 'DELETE')['pesan'], 'Dikembalikan'));
     }
 }
-
-$bad = form('monster', Data::$monster[4]);
-check('serangan min > maks ditolak', str_contains(web('p=monster&id=4', ['f4' => 90, 'f5' => 10] + $bad), 'Belum ada yang disimpan'));
-check('quest berputar ditolak', str_contains(web('p=quest&id=1', ['f10' => 6] + form('quest', Data::$quest[1])), 'berputar'));
-check('monster di dinding ditolak', str_contains(web('p=spawn&id=2', ['f0' => [[4, 0, 0]]]), 'terhalang'));
-check('teks diloloskan aman', !str_contains(web('p=item&id=1', ['f0' => '<script>x</script>'] + form('item', Data::$item[1])) . web('p=item'), '<script>x'));
-web('p=item&id=1', ['do' => 'reset']);
+$fails = static fn(string $path, array $form, string $why) => str_contains(web($path, 'PUT', $form)['salah'], $why);
+check('serangan min > maks ditolak', $fails('data/monster/4', form('monster', Data::$monster[4], [4 => 90, 5 => 10]), 'Belum ada yang disimpan'));
+check('quest berputar ditolak', $fails('data/quest/1', form('quest', Data::$quest[1], [10 => 6]), 'berputar'));
+check('monster di dinding ditolak', $fails('data/spawn/2', ['isi' => [[[4, 0, 0]]]], 'terhalang'));
+check('isian rusak ditolak', web('data/item/1', 'PUT', '{')['status'] === 400 && $fails('data/item/1', ['isi' => 'x'], 'wajib diisi') && $fails('data/quest/1', form('quest', Data::$quest[1], [8 => 'x', 0 => ['a']]), 'wajib diisi'));
+$png = base64_encode("\x89PNG\r\n\x1a\n" . str_repeat('x', 20));
+check('paket gambar rusak ditolak', web('gambar', 'PUT', json_encode(['versi' => 1, 'gambar' => ['barang/1' => base64_encode('<svg onload=x>....')]]))['status'] === 422
+    && web('gambar', 'PUT', json_encode(['versi' => 1, 'gambar' => ['../x' => $png]]))['status'] === 422);
+check('paket gambar terpasang', web('gambar', 'PUT', json_encode(['versi' => 1, 'gambar' => ['barang/1' => $png]]))['pesan'] === '1 gambar terpasang.' && web('gambar')['barang/1'] === $png);
 
 // perubahan terlihat di server game tanpa dimulai ulang
 $s = stream_socket_client('tcp://127.0.0.1:30000');
@@ -84,22 +87,22 @@ function call(Packet $p): Packet
     return new Packet($type, $len > 4 ? stream_get_contents($s, $len - 4) : '');
 }
 $u = 'adm' . random_int(1000, 999999);
-$r = web('p=players', ['username' => $u]);
-check('buat akun', preg_match('/Password baru: (\w+)/', $r, $m) === 1);
-$r = call((new Packet(5002))->wStr($u)->wStr($m[1]));
+$r = web('akun', 'POST', ['username' => $u]);
+check('buat akun', strlen($r['password'] ?? '') === 8);
+$r = call((new Packet(5002))->wStr($u)->wStr($r['password']));
 check('akun bisa login', $r->byte() === 0);
 call((new Packet(1))->wLong($r->long())->wInt($r->int()));
 call((new Packet(10002))->wByte(0)->wByte(1)->wByte(3)->wInt(1)->wInt(2)->wInt(3)->wStr("N$u")->wStr('dev'));
 $id = (int)$db->run('SELECT id FROM actors WHERE name=?', ["N$u"])->fetchColumn();
 check('masuk dunia', call((new Packet(2))->wInt($id))->byte() === 0);
 $jump = static fn(int $map) => call((new Packet(10506))->wShort($map)->wByte(0)->wByte(0)->wInt(64))->byte();
-check('barang baru', str_contains(web('p=item&id=new', ['f0' => 'Ramuan Uji', 'f1' => 'Uji', 'f2' => 1, 'f3' => 7, 'f4' => 49, 'f5' => 50, 'f6' => 0, 'f7' => 99, 'f8' => 1]), 'Tersimpan'));
-check('EXP 300%', str_contains(web('p=settings', ['exp' => 300, 'exp_high' => 200, 'silver' => 200, 'notice' => 'Halo', 'register' => '1']), 'tersimpan'));
+check('barang baru', web('data/item/baru', 'PUT', ['isi' => ['Ramuan Uji', 'Uji', 1, 7, 49, 50, 0, 99, 1]])['id'] === 1000);
+check('EXP 300%', str_contains(web('setelan', 'PUT', ['exp' => 300, 'exp_high' => 200, 'silver' => 200, 'notice' => 'Halo', 'register' => '1'])['pesan'], 'tersimpan'));
 usleep(2200000);
 $shop = call((new Packet(12004))->wShort(1));
 check('toko menjual barang baru', $shop->byte() === 0 && $shop->byte() === 10);
 check('dungeon: level kurang ditolak', $jump(100) === 255);
-check('ubah level', str_contains(web("p=players&id=$id", ['do' => 'stats', 'level' => 15, 'exp' => 0, 'money' => 500, 'map' => '']), 'Tersimpan'));
+check('ubah level', str_contains(web("pemain/$id/status", 'POST', ['level' => 15, 'exp' => 0, 'money' => 500, 'map' => ''])['pesan'], 'Tersimpan'));
 check('dungeon: masuk', $jump(100) === 0);
 $d = call((new Packet(10503))->wShort(1)->wByte(0)->wInt(15360)->wByte(0)->wByte(0));
 file_put_contents(sys_get_temp_dir() . '/pvtk_dungeon.bin', $d->encode());
@@ -111,5 +114,7 @@ check('dungeon: keluar', $jump(1) === 0);
 $d = call((new Packet(10503))->wShort(1)->wByte(0)->wInt(15360)->wByte(0)->wByte(0));
 file_put_contents(sys_get_temp_dir() . '/pvtk_world.bin', $d->encode());
 check('dungeon: jatah habis', $jump(100) === 255);
-check('beri barang', str_contains(web("p=players&id=$id", ['do' => 'item', 'item' => 1000, 'count' => 5]), 'Ramuan Uji x5'));
-check('barang milik pemain tidak bisa dihapus', str_contains(web('p=item&id=1000', ['do' => 'reset']), 'masih dimiliki'));
+check('beri barang', web("pemain/$id/barang", 'POST', ['item' => 1000, 'count' => 5])['status'] === 200 && in_array([1000, 5], web("pemain/$id")['barang'], true));
+check('barang milik pemain tidak bisa dihapus', str_contains(web('data/item/1000', 'DELETE')['salah'], 'masih dimiliki'));
+check('atur ulang poin', web("pemain/$id/reset", 'POST', [])['status'] === 200 && count(web('pemain')['pemain']) >= 1);
+check('keluar', web('keluar', 'POST')['status'] === 200 && web('semua')['status'] === 401);

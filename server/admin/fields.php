@@ -103,8 +103,16 @@ function names(array $list): array
 const ATTACKS = [0 => 'Tebas', 2 => 'Tusuk', 4 => 'Sihir', 6 => 'Bantuan'];
 const TARGETS = [10 => 'Satu musuh', 13 => 'Tiga musuh sejajar', 17 => 'Area kotak', 20 => 'Satu kawan',
     11 => 'Dua musuh depan-belakang', 12 => 'Dua musuh berjajar', 14 => 'Empat musuh sejajar', 16 => 'Musuh berbentuk salib', 29 => 'Semua kawan', 30 => 'Diri sendiri', 19 => 'Semua musuh', 33 => 'Kawan paling lemah', 35 => 'Pemilik pet'];
-const ANIMATIONS = [1307 => 'Petir', 1329 => 'Tebasan putar', 1332 => 'Penyembuhan', 1338 => 'Tusukan cepat', 1341 => 'Tebasan kuat',
-    1342 => 'Naga pedang', 1354 => 'Dinding api', 1382 => 'Peluru sihir'];
+const ANIMATIONS = [1308 => 'Petir biru', 1305 => 'Petir ungu', 1307 => 'Pedang terbang', 1329 => 'Angin puyuh', 1377 => 'Angin topan', 1332 => 'Penyembuhan',
+    1338 => 'Pancuran cahaya', 1325 => 'Pilar cahaya', 1383 => 'Sayap suci', 1389 => 'Kubah cahaya', 1341 => 'Tebasan bulan sabit', 1342 => 'Tebasan datar', 1386 => 'Cakaran',
+    1354 => 'Dinding api', 1306 => 'Semburan api', 1343 => 'Ledakan merah', 1349 => 'Ledakan besar', 1311 => 'Kristal es', 1317 => 'Bintang es', 1318 => 'Pancuran es',
+    1347 => 'Kabut es', 1380 => 'Roda es', 1333 => 'Tengkorak merah', 1382 => 'Peluru sihir'];
+/** Kolom yang pilihannya punya gambar: jenis data => [kolom => sumber gambar]. Dipakai panel untuk pemilih bergambar. */
+const PICTURES = [
+    'item' => [2 => 'ikon'], 'equip' => [17 => 'ikon'], 'monster' => [1 => 'makhluk', 8 => 'barang'], 'group' => [0 => 'monster'], 'spawn' => [0 => 'group'],
+    'quest' => [1 => 'npc', 2 => 'npc', 8 => 'monster', 9 => 'barang', 10 => 'quest', 12 => 'barang'], 'dungeon' => [4 => 'peta', 6 => 'group'],
+    'pet' => [1 => 'pet', 2 => 'ikon', 16 => 'petskill'], 'skill' => [6 => 'efek'], 'petskill' => [6 => 'efek'],
+];
 /** Jenis data: judul, penjelasan, rentang ID untuk entri baru (null = tidak bisa ditambah). */
 const PAGES = [
     'item' => ['Barang', 'Ramuan dan telur pet.', [1000, 1999]],

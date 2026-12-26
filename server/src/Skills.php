@@ -32,7 +32,7 @@ final class Skills
             401 => ['Dịch Cân Kinh', 'Menambah HP maksimum.', 1, self::HP_PCT, 4, 2, null],
             402 => ['Khí Triều Nguyên', 'Menambah MP maksimum.', 1, self::MP_PCT, 4, 2, null],
             403 => ['Đạo Tự Nhiên', 'Menambah persepsi.', 3, self::WIS, 2, 2, null],
-            404 => ['Lôi Linh Chú', 'Mantra petir ke satu musuh.', 1, self::DAMAGE, 14, 10, [self::MAGIC, self::ONE, 10, 1307]],
+            404 => ['Lôi Linh Chú', 'Mantra petir ke satu musuh.', 1, self::DAMAGE, 14, 10, [self::MAGIC, self::ONE, 10, 1308]],
             405 => ['Thủy Liệu Thuật', 'Memulihkan HP satu kawan.', 2, self::HEAL, 60, 35, [self::BLESS, self::ALLY, 14, 1332]],
         ],
         3 => [

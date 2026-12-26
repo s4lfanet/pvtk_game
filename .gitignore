@@ -5,3 +5,6 @@ PVTK_private.apk
 *.jsonl
 *.sqlite-wal
 *.sqlite-shm
+node_modules/
+gambar-pvtk.json
+__pycache__/

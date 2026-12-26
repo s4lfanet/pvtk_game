@@ -157,8 +157,8 @@ final class Library
     ];
     // id => [nama, keterangan, ikon, harga, efek, nilai, kualitas]
     private const POTIONS = [
-        350 => ['Healing Potion', 'Memulihkan 800 HP', 1, 80, 49, 800, 0], 351 => ['Mana Potion', 'Memulihkan 300 MP', 3, 60, 51, 300, 0], 615 => ['Vitality Herb', 'Memulihkan 2000 HP', 2, 220, 49, 2000, 2],
-        616 => ['Spirit Herb', 'Memulihkan 800 MP', 3, 180, 51, 800, 1], 617 => ['生命精华 Sari Kehidupan', 'Memulihkan 5000 HP', 2, 650, 49, 5000, 3], 618 => ['魔力精华 Sari Mana', 'Memulihkan 2000 MP', 3, 500, 51, 2000, 3],
+        350 => ['Healing Potion', 'Memulihkan 800 HP', 17, 80, 49, 800, 0], 351 => ['Mana Potion', 'Memulihkan 300 MP', 17, 60, 51, 300, 1], 615 => ['Vitality Herb', 'Memulihkan 2000 HP', 37, 220, 49, 2000, 2],
+        616 => ['Spirit Herb', 'Memulihkan 800 MP', 37, 180, 51, 800, 0], 617 => ['生命精华 Sari Kehidupan', 'Memulihkan 5000 HP', 37, 650, 49, 5000, 3], 618 => ['魔力精华 Sari Mana', 'Memulihkan 2000 MP', 37, 500, 51, 2000, 3],
     ];
 
     // [id, nama, level, efek, awal, tambahan, serangan]; efek seperti di Skills
@@ -166,23 +166,23 @@ final class Library
         1 => [[301, 'Sword Mastery', 1, 29, 4, 2], [302, 'Purple Lightning Art', 1, 5, 2, 2], [303, 'Ghost Shadow', 3, 25, 3, 2], [304, 'Carefree Sword', 1, 81, 12, 9, [2, 10, 8, 1338]], [305, 'Dragon Subduing', 4, 81, 10, 7, [2, 13, 15, 1342]],
             [306, 'Basic Sword Art', 5, 133, 5, 2], [307, 'Innate Qi', 5, 14, 5, 3], [308, 'Vajra Body', 7, 12, 4, 2], [309, 'Bright Spirit Art', 10, 27, 3, 2], [310, 'Cross Sword', 10, 81, 18, 12, [2, 16, 26, 1342]],
             [311, 'Flowing Stream Sword', 14, 81, 30, 16, [2, 11, 28, 1338]], [312, 'Xuanyuan Formula', 15, 29, 15, 3, [6, 30, 35, 1332, 3]], [313, 'Moonflower Sword', 20, 81, 45, 20, [2, 12, 40, 1338]], [314, 'Nine Heavens Sutra', 20, 5, 6, 4],
-            [315, 'Nine Yang Sword', 25, 81, 90, 30, [2, 10, 55, 1341]], [316, 'Ten-Thousand Swords', 30, 81, 60, 24, [2, 19, 90, 1342]]],
-        2 => [[401, 'Muscle-Changing Classic', 1, 12, 4, 2], [402, 'Qi Refining', 1, 14, 4, 2], [403, 'Way of Nature', 3, 9, 2, 2], [404, 'Thunder Spirit Curse', 1, 81, 14, 10, [4, 10, 10, 1307]], [405, 'Water Healing', 2, 49, 60, 35, [6, 20, 14, 1332]],
+            [315, 'Nine Yang Sword', 25, 81, 90, 30, [2, 10, 55, 1341]], [316, 'Ten-Thousand Swords', 30, 81, 60, 24, [2, 19, 90, 1307]]],
+        2 => [[401, 'Muscle-Changing Classic', 1, 12, 4, 2], [402, 'Qi Refining', 1, 14, 4, 2], [403, 'Way of Nature', 3, 9, 2, 2], [404, 'Thunder Spirit Curse', 1, 81, 14, 10, [4, 10, 10, 1308]], [405, 'Water Healing', 2, 49, 60, 35, [6, 20, 14, 1332]],
             [406, 'Vitality Dao', 5, 3, 3, 2], [407, 'Thunder Mastery', 5, 30, 4, 2], [408, 'Ice Heart Mantra', 7, 33, 5, 3], [409, 'Wind Spirit Curse', 8, 81, 16, 11, [4, 12, 20, 1382]], [410, 'Vajra Incantation', 10, 31, 15, 4, [6, 29, 40, 1332, 3]],
-            [411, 'Three Flowers Gathering', 15, 49, 120, 60, [6, 29, 60, 1332]], [412, 'Heavenly Thunder Break', 15, 81, 24, 15, [4, 17, 38, 1307]], [413, 'Five Elements Power', 20, 7, 6, 4], [414, 'Demon-Breaking Curse', 25, 81, 95, 32, [4, 10, 60, 1307]],
+            [411, 'Three Flowers Gathering', 15, 49, 120, 60, [6, 29, 60, 1332]], [412, 'Heavenly Thunder Break', 15, 81, 24, 15, [4, 17, 38, 1308]], [413, 'Five Elements Power', 20, 7, 6, 4], [414, 'Demon-Breaking Curse', 25, 81, 95, 32, [4, 10, 60, 1382]],
             [415, 'Wind Array Art', 30, 81, 60, 24, [4, 19, 95, 1382]]],
         3 => [[601, 'Military Expert', 3, 1, 2, 2], [603, 'Heavy Weapon Mastery', 5, 135, 5, 2], [605, 'Weapon Mastery', 5, 134, 5, 2], [606, 'Precise Strike', 5, 54, 6, 4], [610, 'Dodge', 7, 25, 3, 2], [614, 'Iron Will', 8, 64, 8, 5],
             [617, 'Art of War', 10, 27, 3, 2], [618, 'Battle Roar', 10, 28, 12, 3, [6, 29, 35, 1332, 3]], [627, 'Execute', 10, 81, 34, 18, [0, 10, 22, 1341]], [630, 'Cleave', 12, 81, 24, 14, [0, 11, 24, 1329]], [643, 'Total Block', 15, 67, 10, 6],
             [635, 'Thunder Strike', 15, 81, 32, 17, [0, 12, 30, 1341]], [645, 'All-Out Guard', 18, 31, 20, 4, [6, 30, 40, 1332, 3]], [633, 'Combo Strike', 20, 81, 60, 24, [0, 10, 42, 1341]], [648, 'Extreme Berserk', 25, 28, 25, 5, [6, 30, 60, 1332, 3]],
             [637, 'Overlord Spear', 25, 81, 48, 22, [0, 14, 60, 1329]], [647, 'Divine Descent', 30, 81, 60, 25, [0, 19, 95, 1329]]],
         4 => [[500, 'Occultism', 3, 56, 5, 3], [501, 'Focus', 3, 9, 2, 2], [506, 'Staff Mastery', 5, 137, 5, 2], [509, 'Mana Circuit', 5, 13, 30, 20], [513, 'Focus Strike Art', 7, 81, 24, 14, [4, 10, 20, 1382]], [508, 'Rapid Casting', 8, 53, 6, 4],
-            [536, 'Lightning Bolt', 10, 81, 22, 13, [4, 12, 26, 1307]], [529, 'Mage Armor', 12, 31, 15, 4, [6, 30, 35, 1332, 3]], [539, 'Ice Wall Art', 15, 81, 24, 14, [4, 14, 40, 1382]], [519, 'Web Art', 15, 81, 40, 20, [4, 11, 36, 1382]],
-            [542, 'Poison Cloud Art', 20, 81, 36, 18, [4, 17, 52, 1354]], [543, 'Arcane Lore', 20, 7, 6, 4], [544, 'Chain Lightning', 25, 81, 48, 22, [4, 16, 65, 1307]], [545, 'Meteor Storm', 30, 81, 62, 26, [4, 19, 100, 1354]]],
+            [536, 'Lightning Bolt', 10, 81, 22, 13, [4, 12, 26, 1308]], [529, 'Mage Armor', 12, 31, 15, 4, [6, 30, 35, 1332, 3]], [539, 'Ice Wall Art', 15, 81, 24, 14, [4, 14, 40, 1382]], [519, 'Web Art', 15, 81, 40, 20, [4, 11, 36, 1382]],
+            [542, 'Poison Cloud Art', 20, 81, 36, 18, [4, 17, 52, 1354]], [543, 'Arcane Lore', 20, 7, 6, 4], [544, 'Chain Lightning', 25, 81, 48, 22, [4, 16, 65, 1308]], [545, 'Meteor Storm', 30, 81, 62, 26, [4, 19, 100, 1354]]],
     ];
     // sifat pet => daftar skill pelatih (ID asli)
     private const PET_SKILLS = [
         9 => [[800, 'Agility Training', 1, 5, 2, 2], [809, 'Pierce ATK Up', 3, 29, 3, 2], [807, 'Pierce Resistance', 3, 32, 4, 3], [810, 'Evasion Training', 5, 25, 2, 2], [813, 'Sharp Fangs & Claws', 5, 27, 2, 1], [802, 'Swift Combat', 7, 23, 3, 2],
-            [804, 'Flash Strike', 5, 81, 16, 11, [2, 10, 6, 1338]], [815, 'Lightning Strike', 10, 81, 18, 12, [2, 12, 10, 1307]]],
+            [804, 'Flash Strike', 5, 81, 16, 11, [2, 10, 6, 1338]], [815, 'Lightning Strike', 10, 81, 18, 12, [2, 12, 10, 1308]]],
         7 => [[900, 'INT Training', 1, 7, 2, 2], [902, 'Perception Training', 1, 9, 2, 2], [908, 'Boost Mana', 3, 14, 4, 3], [909, 'Boost Magic Attack', 3, 30, 3, 2], [907, 'Boost Magic Def', 3, 33, 4, 3], [904, 'Flame Bullet', 5, 81, 17, 12, [4, 10, 7, 1354]],
             [917, 'Glacial Aura', 10, 81, 15, 10, [4, 16, 12, 1382]], [929, 'Hymn of Courage', 12, 49, 40, 25, [6, 29, 16, 1332]]],
         8 => [[950, 'STR Training', 1, 1, 2, 2], [953, 'Life Enhancement', 3, 12, 3, 2], [959, 'Boost Slash Power', 3, 28, 3, 2], [958, 'Boost Slash Def', 3, 31, 4, 3], [961, 'Defensive Arts', 5, 32, 4, 3], [955, 'Berserk Strike', 5, 81, 18, 12, [0, 10, 6, 1341]],

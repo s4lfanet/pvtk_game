@@ -42,7 +42,7 @@ final class Pets
         5302 => ['Cakar Kilat', 'Mencakar dua musuh berjajar.', 1, 81, 13, 10, [0, 12, 6, 1338], 2],
         5303 => ['Santapan', 'Memulihkan HP kawan yang paling lemah.', 1, 49, 40, 25, [6, 33, 8, 1332], 2],
         5304 => ['Pil Penyembuh', 'Memulihkan HP pemiliknya.', 1, 49, 60, 35, [6, 35, 8, 1332], 2],
-        5305 => ['Sambaran Petir', 'Petir ke dua musuh berjajar.', 1, 81, 15, 11, [4, 12, 8, 1307], 2],
+        5305 => ['Sambaran Petir', 'Petir ke dua musuh berjajar.', 1, 81, 15, 11, [4, 12, 8, 1308], 2],
         5306 => ['Tusukan Api', 'Tusukan cepat ke satu musuh.', 1, 81, 20, 14, [2, 10, 6, 1338], 2],
         5307 => ['Serbuan Beku', 'Hawa beku berbentuk salib.', 1, 81, 13, 10, [4, 16, 9, 1382], 2],
         5308 => ['Kulit Tebal', 'Menambah CON.', 1, 3, 4, 3, null, 2],
@@ -61,7 +61,7 @@ final class Pets
         5505 => ['Bakat: Cerdas', 'Menambah INT dalam persen.', 1, 8, 5, 3, null, 1],
         5506 => ['Bakat: Tajam', 'Menambah peluang kritis.', 1, 27, 4, 2, null, 1],
         5507 => ['Bakat: Sayatan', 'Menyayat satu musuh.', 1, 81, 18, 12, [0, 10, 5, 1341], 1],
-        5508 => ['Bakat: Panggilan Petir', 'Petir ke dua musuh berjajar.', 1, 81, 14, 10, [4, 12, 8, 1307], 1],
+        5508 => ['Bakat: Panggilan Petir', 'Petir ke dua musuh berjajar.', 1, 81, 14, 10, [4, 12, 8, 1308], 1],
         5509 => ['Bakat: Pertolongan', 'Memulihkan HP kawan yang paling lemah.', 1, 49, 40, 25, [6, 33, 8, 1332], 1],
     ];
     // indeks baris jenis

@@ -15,9 +15,9 @@ final class Items
 
     // id => [nama, keterangan, ikon, harga (silver), power (49=HP, 51=MP), nilai, kualitas, tumpukan]
     public const CATALOG = [
-        1 => ['Ramuan HP Kecil', 'Memulihkan 100 HP', 1, 10, 49, 100, 0, self::STACK],
-        2 => ['Ramuan HP Besar', 'Memulihkan 300 HP', 2, 30, 49, 300, 0, self::STACK],
-        3 => ['Ramuan MP', 'Memulihkan 80 MP', 3, 16, 51, 80, 0, self::STACK],
+        1 => ['Ramuan HP Kecil', 'Memulihkan 100 HP', 17, 10, 49, 100, 0, self::STACK],
+        2 => ['Ramuan HP Besar', 'Memulihkan 300 HP', 17, 30, 49, 300, 0, self::STACK],
+        3 => ['Ramuan MP', 'Memulihkan 80 MP', 17, 16, 51, 80, 1, self::STACK],
         self::FALCON_EGG => ['新手猎鹰蛋 Telur Elang', 'Gunakan untuk menetaskan elang yang ikut bertarung.', 7, 0, self::PET_EGG, 1, 2, 1],
         30201 => ['猎犬蛋 Telur Anjing Pemburu', 'Gunakan untuk menetaskan pet.', 7, 600, self::PET_EGG, 2, 0, 1],
         30202 => ['猎猫蛋 Telur Kucing Pemburu', 'Gunakan untuk menetaskan pet.', 7, 600, self::PET_EGG, 3, 0, 1],
