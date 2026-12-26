@@ -58,7 +58,7 @@ final class Skills
     /** Guru yang ada di desa tiap faksi: skill faksi lain tidak diajarkan di desa pemula. */
     public static function taught(int $shop, bool $east): bool
     {
-        return $shop >= 1 && $shop <= 4 && ($shop <= 2) === $east;
+        return $shop === Pets::SKILL_SHOP || $shop >= 1 && $shop <= 4 && ($shop <= 2) === $east;
     }
 
     private static function find(int $id): ?array
@@ -99,8 +99,14 @@ final class Skills
     /** Skill.fromBaseBytes */
     private static function write(Packet $p, int $id, int $level): Packet
     {
-        [$name, $info, , $power, $base, $step, $active] = self::find($id);
-        $p->wShort($id)->wByte($level)->wStr($name)->wByte($active ? self::ACTIVE : self::PASSIVE)->wStr($info)
+        return self::writeRow($p, $id, $level, self::find($id), self::ACTIVE);
+    }
+
+    /** Skill.fromBaseBytes dari satu baris data; $type dipakai bila skillnya bukan pasif. */
+    public static function writeRow(Packet $p, int $id, int $level, array $row, int $type): Packet
+    {
+        [$name, $info, , $power, $base, $step, $active] = $row;
+        $p->wShort($id)->wByte($level)->wStr($name)->wByte($active ? $type : self::PASSIVE)->wStr($info)
             ->wByte(0)                                            // semua senjata
             ->wByte($power)->wShort($base + $step * ($level - 1))
             ->wByte(0)->wShort(0)->wByte(0)->wShort(0);

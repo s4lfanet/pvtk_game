@@ -19,7 +19,25 @@ final class Items
         2 => ['Ramuan HP Besar', 'Memulihkan 300 HP', 2, 30, 49, 300, 0, self::STACK],
         3 => ['Ramuan MP', 'Memulihkan 80 MP', 3, 16, 51, 80, 0, self::STACK],
         self::FALCON_EGG => ['新手猎鹰蛋 Telur Elang', 'Gunakan untuk menetaskan elang yang ikut bertarung.', 7, 0, self::PET_EGG, 1, 2, 1],
+        30201 => ['猎犬蛋 Telur Anjing Pemburu', 'Gunakan untuk menetaskan pet.', 7, 600, self::PET_EGG, 2, 0, 1],
+        30202 => ['猎猫蛋 Telur Kucing Pemburu', 'Gunakan untuk menetaskan pet.', 7, 600, self::PET_EGG, 3, 0, 1],
+        30203 => ['魔法精灵蛋 Telur Peri Sihir', 'Gunakan untuk menetaskan pet.', 7, 2500, self::PET_EGG, 6, 1, 1],
+        30204 => ['熊战士蛋 Telur Beruang Petarung', 'Gunakan untuk menetaskan pet.', 7, 2500, self::PET_EGG, 9, 1, 1],
+        30205 => ['熊猫蛋 Telur Panda', 'Gunakan untuk menetaskan pet.', 7, 6000, self::PET_EGG, 4, 2, 1],
+        30015 => ['女仆蛋 Telur Pelayan Imut', 'Gunakan untuk menetaskan pet.', 7, 6000, self::PET_EGG, 5, 2, 1],
+        30206 => ['火精灵蛋 Telur Roh Api', 'Gunakan untuk menetaskan pet.', 7, 6000, self::PET_EGG, 7, 2, 1],
+        30207 => ['寒冰蛋 Telur Roh Es', 'Gunakan untuk menetaskan pet.', 7, 6000, self::PET_EGG, 8, 2, 1],
+        30208 => ['雪犬蛋 Telur Serigala Salju', 'Gunakan untuk menetaskan pet.', 7, 15000, self::PET_EGG, 10, 3, 1],
+        30209 => ['蒙面骑士蛋 Telur Ksatria Bertopeng', 'Gunakan untuk menetaskan pet.', 7, 15000, self::PET_EGG, 11, 3, 1],
+        30210 => ['元素领主蛋 Telur Penguasa Elemen', 'Gunakan untuk menetaskan pet.', 7, 15000, self::PET_EGG, 14, 3, 1],
+        30211 => ['小青龙蛋 Telur Naga Biru', 'Gunakan untuk menetaskan pet.', 7, 40000, self::PET_EGG, 12, 4, 1],
+        30212 => ['九尾灵狐蛋 Telur Rubah Ekor Sembilan', 'Gunakan untuk menetaskan pet.', 7, 40000, self::PET_EGG, 13, 4, 1],
+        1010 => ['宠物经验券 Tiket EXP Pet (300)', 'Menambah 300 EXP untuk pet.', 29, 120, Pets::EXP_TICKET, 300, 0, self::STACK],
+        1011 => ['宠物经验券 Tiket EXP Pet (2000)', 'Menambah 2000 EXP untuk pet.', 29, 700, Pets::EXP_TICKET, 2000, 1, self::STACK],
+        Pets::POTENTIAL_STONE => ['潜能石 Batu Potensi', 'Membuka dua bakat baru pada pet.', 36, 1200, 0, 0, 2, self::STACK],
+        Pets::PURIFY_STONE => ['净化石 Batu Pemurni', 'Mengundi ulang pertumbuhan dan bakat pet. Pet kembali ke level 1!', 36, 800, 0, 0, 2, self::STACK],
     ];
+    public const PET_SHOP = 4;
     public const GENERAL = [1, 2, 3];   // yang dijual pedagang
 
     public function __construct(private Database $db, public readonly Pets $pets, public readonly Gear $gear) {}

@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 final class Data
 {
-    public const KINDS = ['item', 'equip', 'monster', 'group', 'spawn', 'npc', 'quest', 'skill', 'dungeon'];
+    public const KINDS = ['item', 'equip', 'monster', 'group', 'spawn', 'npc', 'quest', 'skill', 'dungeon', 'pet', 'petskill'];
     public const DUNGEON_FROM = 100, DUNGEON_TO = 139;      // ID peta dungeon
 
     public static array $item = [];      // id => [nama, info, ikon, harga, power, nilai, kualitas, tumpukan, dijual]
@@ -20,6 +20,8 @@ final class Data
     public static array $quest = [];     // id => [judul .. silver, buruan[], hadiah barang, syarat, faksi (0 semua, 1 Barat, 2 Timur), perlengkapan[]]
     public static array $skill = [];     // id => [nama, info, level, efek, nilai, tambahan, [jenis, sasaran, MP, animasi]|null, job]
     public static array $dungeon = [];   // peta => [nama, level, jatah harian, bonus EXP %, tema peta, aktif, [[grup, x, y], ...]]
+    public static array $pet = [];       // jenis pet; lihat Pets::SPECIES
+    public static array $petskill = [];  // lihat Pets::SKILLS
     public static array $settings = [];
 
     private const SETTINGS = ['exp' => '100', 'silver' => '100', 'notice' => '', 'register' => '', 'version' => '0'];
@@ -31,7 +33,7 @@ final class Data
     {
         $item = [];
         foreach (Items::CATALOG as $id => $i) {
-            $item[$id] = [...$i, (int)in_array($id, Items::GENERAL, true)];
+            $item[$id] = [...$i, in_array($id, Items::GENERAL, true) ? 1 : ($id === Items::FALCON_EGG ? 0 : Items::PET_SHOP)];
         }
         $monster = array_map(static fn($m, $id) => [...array_replace($m, [1 => $m[1] ?: -$id]), ...(Monsters::DROPS[$id] ?? [0, 0])], Monsters::TYPES, array_keys(Monsters::TYPES));
         $group = [];
@@ -51,7 +53,7 @@ final class Data
             }
         }
         return ['item' => $item, 'equip' => Gear::defaults(), 'monster' => array_combine(array_keys(Monsters::TYPES), $monster), 'group' => $group,
-            'spawn' => Monsters::SPAWNS, 'npc' => Monsters::PEOPLE, 'quest' => $quest, 'skill' => $skill, 'dungeon' => Monsters::DUNGEONS];
+            'spawn' => Monsters::SPAWNS, 'npc' => Monsters::PEOPLE, 'quest' => $quest, 'skill' => $skill, 'dungeon' => Monsters::DUNGEONS, 'pet' => Pets::SPECIES, 'petskill' => Pets::SKILLS];
     }
 
     public static function load(Database $db): void
@@ -122,7 +124,7 @@ final class Data
         }
         foreach (self::$item as $id => $i) {
             if ($i[4] === Items::PET_EGG && !Pets::exists($i[5])) {
-                return "Barang $id: untuk telur, kolom nilai harus berisi nomor jenis pet yang ada (1).";
+                return "Barang $id: untuk telur, kolom nilai harus berisi nomor jenis pet yang ada.";
             }
             if ($i[8] && $i[3] < 1) {
                 return "Barang $id: harga harus lebih dari 0 kalau dijual di toko.";
@@ -131,6 +133,16 @@ final class Data
         foreach ($db->run('SELECT DISTINCT item_id FROM items')->fetchAll(PDO::FETCH_COLUMN) as $id) {
             if (!isset(self::$goods[$id])) {
                 return "Barang $id masih dimiliki pemain, jadi belum bisa dihapus.";
+            }
+        }
+        foreach ($db->run('SELECT DISTINCT species FROM pets')->fetchAll(PDO::FETCH_COLUMN) as $id) {
+            if (!isset(self::$pet[$id])) {
+                return "Jenis pet $id masih dimiliki pemain, jadi belum bisa dihapus.";
+            }
+        }
+        foreach (self::$pet as $id => $p) {
+            if (array_diff($p[Pets::SKILL], array_keys(self::$petskill))) {
+                return "Jenis pet $id memakai skill yang tidak ada.";
             }
         }
         foreach (self::$equip as $id => $g) {

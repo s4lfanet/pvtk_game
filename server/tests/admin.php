@@ -8,7 +8,7 @@ foreach (['Packet', 'Database', 'World', 'Stats', 'Data', 'Monsters', 'Pets', 'G
 }
 $db = new Database(getenv('PVTK_DB'));
 const PAGES_TEST = ['item' => [1, 30100], 'equip' => [2101, 20400, 31000, 45301], 'monster' => [4, 7, 60], 'group' => [5, 36], 'spawn' => [1, 2, 3, 4, 5], 'npc' => [6, 18],
-    'quest' => [1, 9, 21, 25, 31], 'skill' => [301, 304, 405], 'dungeon' => [100, 101, 102]];
+    'quest' => [1, 9, 21, 25, 31], 'skill' => [301, 304, 405], 'dungeon' => [100, 101, 102], 'pet' => [1, 12], 'petskill' => [5000, 5308, 5401]];
 $cookie = '';
 function web(string $query, ?array $post = null): string
 {

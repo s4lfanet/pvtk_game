@@ -37,7 +37,7 @@ Cổng Làng (5 quest). Tombol Auto-Track jalan.
 NPC toko menjual ramuan HP kecil/besar dan MP. Karakter baru mulai dengan 50 silver.
 
 Tata peta, urutan persis quest, kalimat, dan angka monster buatan sendiri (nama NPC dan peta mengikuti teks di APK).
-Belum: chat negara/tim/aliansi, party, skill pet, set/permata/peningkatan perlengkapan.
+Belum: chat negara/tim/aliansi, party, evolusi dan gabungan pet, set/permata/peningkatan perlengkapan.
 Opcode yang belum ditangani tercatat di `journalctl -u pvtk` sebagai [belum diimplementasi].
 
 Untuk pribadi dan teman dekat. Lalu lintas game tidak terenkripsi: pakai password khusus.
@@ -54,8 +54,7 @@ Untuk pribadi dan teman dekat. Lalu lintas game tidak terenkripsi: pakai passwor
   lewat Murid Shushan di selatan Yingke Dian, quest 26-33.
 - Dari teks APK: nama tokoh, jenis dan jumlah buruan, EXP/silver quest 21-23 dan 25-33, posisi Leien Zhanglao dan Xieling Tufu,
   serta telur elang (ID 30100) sebagai hadiah quest 21 dan 28. Buatan sendiri: tata peta, kekuatan monster, kalimat, urutan persis.
-- Pet: pakai telur dari tas, elang langsung terpasang. Ikut bertarung, mendapat EXP battle, levelnya tidak melewati level pemilik.
-  Atributnya (src/Pets.php) buatan sendiri.
+- Pet: lihat bagian Pet.
 
 ## Panel admin
 
@@ -79,3 +78,11 @@ Port panel tidak terbuka: `sudo bash buka-port-panel.sh`, atau `sudo bash buka-p
 - Senjata pertama diberikan otomatis, karena klien mengambil akurasi serangan fisik dari senjata.
 - Aturan tempat pakai dan kode penampilan (icon1-3) disalin dari klien, sebab klien tidak menunggu balasan server saat memasang barang.
 - Dijual Pandai Besi (senjata, tunggangan) dan Penjahit (baju, cincin) di desa; juga hadiah quest dan jatuhan monster.
+
+## Pet
+
+- `src/Pets.php`: 14 jenis dan 33 skill; keduanya bisa diubah atau ditambah di panel (Jenis pet, Skill pet). Pet baru perlu telur di halaman Barang.
+- Skill khas naik sendiri bersama level pet; skill latihan dibeli di Pelatih Pet dengan poin skill pet (10 per level); dua bakat acak dari Batu Potensi.
+- Skill menyerang dan menyembuhkan dipakai otomatis tiap ronde, dan bisa dimatikan pemain. Level pet tidak melewati level pemilik.
+- Batu Pemurni mengundi ulang pertumbuhan dan bakat lalu mengembalikan pet ke level 1. ID batu (40004, 40020) dan ID telur 30100/30015 asli dari APK.
+- Nama telur, peran, dan sebagian nama skill mengikuti teks APK; angka, harga, dan pasangan gambar perkiraan.

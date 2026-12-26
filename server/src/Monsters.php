@@ -127,6 +127,8 @@ final class Monsters
         11 => [World::VILLAGE, '商人 Pedagang', 20, 14, 2, 'Silakan lihat ramuan saya.'],
         19 => [World::VILLAGE, '铁匠 Pandai Besi', 22, 15, 2, 'Senjata tajam dan serigala jinak, semuanya ada.'],
         25 => [World::VILLAGE, '裁缝 Penjahit', 6, 14, 2, 'Baju zirah, jubah, dan cincin.'],
+        26 => [World::VILLAGE, '宠物商人 Pedagang Pet', 9, 27, 2, 'Telur, tiket, dan batu untuk peliharaanmu.'],
+        27 => [World::VILLAGE, '宠物导师 Pelatih Pet', 12, 27, 7, 'Pet yang terlatih lebih setia.'],
         12 => [World::VILLAGE, '轩姐 Xuan Jie', 4, 31, 3, 'Mau meninggalkan desa? Aku bisa mengantarmu.'],
         13 => [World::VILLAGE, '东海 Donghai', 15, 15, 0, 'Akulah Donghai yang tersohor!'],
         // guru skill; tiap faksi hanya melihat guru faksinya (nama dari kamus APK)
@@ -157,10 +159,11 @@ final class Monsters
         53 => [World::SQUARE, '蜀山弟子 Murid Shushan', 15, 4, 3, 'Kembali ke Yingke Dian?'],
     ];
 
-    private const SHOPS = [19 => [Gear::WEAPON_SHOP, 'Beli senjata'], 25 => [Gear::ARMOR_SHOP, 'Beli baju dan cincin']];
+    private const SHOPS = [19 => [Gear::WEAPON_SHOP, 'Beli senjata'], 25 => [Gear::ARMOR_SHOP, 'Beli baju dan cincin'],
+        26 => [Items::PET_SHOP, 'Beli telur dan batu pet']];
     // jumlah musuh => tempatnya di arena (barisan depan)
     private const POSITIONS = [1 => [4], 2 => [2, 6], 3 => [2, 4, 6], 4 => [0, 2, 6, 8], 5 => [0, 2, 4, 6, 8]];
-    private const TEACHERS = [14 => 1, 15 => 2, 16 => 3, 17 => 4];   // NPC => toko skill (= job)
+    private const TEACHERS = [14 => 1, 15 => 2, 16 => 3, 17 => 4, 27 => Pets::SKILL_SHOP];   // NPC => toko skill (= job)
 
     // ID portal => [peta tujuan, gx, gy, teks pilihan]
     private const PORTALS = [
@@ -265,7 +268,7 @@ final class Monsters
                 [$shop, $offer] = self::SHOPS[$id] ?? [Items::SHOP_ID, 'Beli ramuan'];
                 $b .= $utf($offer) . pack('n', $shop);
             } elseif ($type === 7) {
-                $b .= $utf('Belajar skill') . pack('n', self::TEACHERS[$id]);
+                $b .= $utf($id === 27 ? 'Latih skill pet' : 'Belajar skill') . pack('n', self::TEACHERS[$id]);
             } elseif ($type === 3) {
                 [$to, $x, $y, $label] = $id === self::EXIT
                     ? [World::VILLAGE, ...World::START, 'Keluar ke desa'] : self::destination($id, $east);

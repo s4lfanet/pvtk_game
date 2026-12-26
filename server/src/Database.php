@@ -34,6 +34,13 @@ final class Database
         $this->pdo->exec('CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT)');
         $this->pdo->exec('CREATE TABLE IF NOT EXISTS dungeon_runs(
             actor_id INTEGER, map INTEGER, day TEXT, runs INTEGER, PRIMARY KEY(actor_id, map))');
+        $cols = array_column($this->pdo->query('PRAGMA table_info(pets)')->fetchAll(), 'name');
+        foreach (['grow' => 'INTEGER DEFAULT 30', 'compre' => 'INTEGER DEFAULT 30', 'learned' => "TEXT DEFAULT '{}'", 'innate' => "TEXT DEFAULT '{}'",
+            'pending' => "TEXT DEFAULT '{}'", 'off' => "TEXT DEFAULT '[]'"] as $c => $type) {
+            if (!in_array($c, $cols, true)) {
+                $this->pdo->exec("ALTER TABLE pets ADD COLUMN $c $type");
+            }
+        }
         $cols = array_column($this->pdo->query('PRAGMA table_info(quests)')->fetchAll(), 'name');
         foreach (['kills2', 'kills3'] as $c) {               // quest dengan lebih dari satu jenis monster
             if (!in_array($c, $cols, true)) {

@@ -56,7 +56,7 @@ final class GameServer
             11003 => $this->attributes($p, $conn),
             14001, 14002 => $this->skill($p, $conn),
             10535 => (new Packet(10535))->wByte(0),   // tidak ada sprite tambahan
-            15502, 15511 => $this->pet($p, $conn),
+            15502, 15511, 12022, 14004, 14005 => $this->pet($p, $conn),
             12003 => $this->tidyBag($p, $conn),
             12016 => $this->itemInfo($p),
             12004 => $this->shopList($p, $conn),
@@ -339,6 +339,11 @@ final class GameServer
             Pets::writeItem($out, $pet);
             return $out;
         }
+        $item = $row ? Data::$item[(int)$row['item_id']] ?? null : null;
+        if ($item && ($type === 3 || $type === 8) && ($item[4] === Pets::EXP_TICKET
+            || in_array((int)$row['item_id'], [Pets::POTENTIAL_STONE, Pets::PURIFY_STONE], true))) {
+            return $this->petItem($p, $wait, $type, $row, $item, $conn);
+        }
         if ($row && isset(Data::$equip[(int)$row['item_id']]) && $type !== 4) {
             $a = $this->actor($conn);
             $place = $type === 1 ? $p->byte() : 255;
@@ -390,6 +395,36 @@ final class GameServer
         return $out->wByte(0);                             // tanpa set
     }
 
+    /** Tiket EXP, Batu Potensi, dan Batu Pemurni; setelah slot, klien mengirim slot pet yang dituju. */
+    private function petItem(Packet $p, int $wait, int $type, array $row, array $item, array $conn): Packet
+    {
+        $pets = $this->items->pets;
+        $pet = $pets->at($conn['actor'], $p->short());
+        $p->byte();                                        // flag upgrade
+        $count = $type === 8 ? $p->int() : 1;
+        if (!$pet || $count < 1 || $count > (int)$row['qty']) {
+            return $this->fail(12001, 'Pilih pet dulu');
+        }
+        $id = (int)$row['item_id'];
+        $out = (new Packet(12001))->wByte($wait);
+        $this->db->pdo->beginTransaction();
+        $done = true;
+        if ($id === Pets::PURIFY_STONE) {
+            $pets->purify($out, $pet);
+        } elseif ($id === Pets::POTENTIAL_STONE) {
+            $done = $pets->awaken($out, $pet);
+        } else {
+            $done = $pets->feed($out, $pet, $item[5] * $count, (int)$this->actor($conn)['level']);
+        }
+        if (!$done) {
+            $this->db->pdo->rollBack();
+            return $this->fail(12001, 'Pet sudah setara dengan levelmu');
+        }
+        $this->items->remove($conn['actor'], (int)$row['slot'], $id === Pets::PURIFY_STONE || $id === Pets::POTENTIAL_STONE ? 1 : $count);
+        $this->db->pdo->commit();
+        return $out;
+    }
+
     /** Pet di dalam tas atau yang sedang aktif: pasang, istirahatkan, lepas. */
     private function petBag(int $wait, int $type, int $slot, array $conn): Packet
     {
@@ -408,13 +443,21 @@ final class GameServer
         return $out;
     }
 
-    /** 15502 lihat pet di tas, 15511 ganti nama (gratis). */
+    /** 15502 lihat pet di tas, 15511 ganti nama (gratis), 12022 setuju bakat baru, 14004/14005 skill otomatis. */
     private function pet(Packet $p, array $conn): ?Packet
     {
         if (!isset($conn['actor'])) {
             return null;
         }
         $pets = $this->items->pets;
+        if ($p->type === 12022) {
+            $number = $p->byte();
+            return $p->byte() && $pets->confirm($conn['actor'], $number) ? (new Packet(12022))->wByte(0) : $this->fail(12022, 'Tidak ada bakat yang menunggu');
+        }
+        if ($p->type === 14004 || $p->type === 14005) {
+            $done = $p->byte() !== 1 || $pets->auto($conn['actor'], $p->int(), $p->type === 14004);
+            return $done ? (new Packet($p->type))->wByte(0) : $this->fail($p->type, 'Skill pet tidak ditemukan');
+        }
         $slot = $p->short();
         if ($p->type === 15502) {
             $pet = $pets->at($conn['actor'], $slot);
@@ -485,6 +528,9 @@ final class GameServer
         }
         $a = $this->actor($conn);
         $shop = $p->short();
+        if ($shop === Pets::SKILL_SHOP) {
+            return $p->type === 14001 ? $this->items->pets->shop((int)$a['id']) : $this->items->pets->learn($a, $p->int(), $p->byte());
+        }
         return $p->type === 14001 ? $this->skills->shop($a, $shop)
             : $this->skills->learn($a, $shop, $p->int(), $p->byte());
     }
@@ -506,7 +552,7 @@ final class GameServer
             return null;
         }
         $shop = $p->short();
-        if ($shop < Items::SHOP_ID || $shop > Gear::ARMOR_SHOP) {
+        if ($shop < Items::SHOP_ID || $shop > Items::PET_SHOP) {
             return (new Packet(12004))->wByte(1)->wStr('Toko belum tersedia');
         }
         $out = new Packet(12004);
