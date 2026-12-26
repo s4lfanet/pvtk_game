@@ -107,6 +107,10 @@ $offer = call((new Packet(14501))->wShort(6)->wByte(0)->wByte(0));
 file_put_contents(sys_get_temp_dir() . '/pvtk_quest.bin', $offer->encode());
 check('Trưởng Thôn menawarkan 2 quest', $offer->byte() === 2);
 check('quest berantai tidak bisa dilompati', $q(14502, 7, 2)->byte() === 1);
+$r = $q(14502, 6, 1);
+check('tanda NPC dikirim setelah ambil', $r->byte() === 0 && $r->byte() === 5
+    && $r->byte() === 6 && $r->byte() === 0 && $r->byte() === 7 && $r->byte() === 1);
+check('batalkan quest', call((new Packet(14504))->wShort(1))->byte() === 0);
 foreach ([[1, 6, 7], [2, 7, 8], [3, 8, 9], [4, 9, 10], [5, 10, 6]] as [$id, $from, $to]) {
     check("ambil quest $id", $q(14502, $from, $id)->byte() === 0);
     check("lapor quest $id ke NPC salah ditolak", $q(14503, $from, $id)->byte() === 1);

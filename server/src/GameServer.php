@@ -104,7 +104,7 @@ final class GameServer
         $a = $this->actor($conn);
         $reply = $this->block($a, $flag);
         if ($flag & 1024) {
-            $data = Monsters::npcData();
+            $data = Monsters::npcData($this->quests->signs($conn['actor']), $this->quests->isNewbie($conn['actor']));
             $reply->wRaw(substr(pack('N', strlen($data)), 1) . $data);
         }
         if ($flag & 2048) {
@@ -196,8 +196,8 @@ final class GameServer
         $out->wInt(0)->wByte(0)                               // magic exp, magic level
             ->wByte(0)->wByte(0)                              // tas penuh, punya pet
             ->wByte(1)->wShort($type)->wByte($count)          // monster terbunuh
-            ->wByte(0)->wByte(0)                              // escort, item
-            ->wByte(0);                                       // status misi NPC
+            ->wByte(0)->wByte(0);                             // escort, item
+        $this->quests->writeSigns($out, $conn['actor']);      // status misi NPC
         return $tail($out);
     }
 

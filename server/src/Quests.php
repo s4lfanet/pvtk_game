@@ -32,6 +32,11 @@ final class Quests
             'Bagus sekali. Kamu sudah siap menghadapi dunia.', 120, 80, [1, 'Kucing Liar', 3]],
     ];
 
+    // tanda di atas kepala NPC
+    private const SIGN_SUBMIT = 1, SIGN_DOING = 2, SIGN_AVAILABLE = 3;
+    // setting misi klien: panah penunjuk jalan, dan petunjuk menu (quest pertama)
+    private const SHOW_GUIDE = 256, GUIDE_MISSION = 8192;
+
     public function __construct(private Database $db)
     {
     }
@@ -44,6 +49,46 @@ final class Quests
             $out[(int)$r['quest_id']] = ['done' => (int)$r['done'], 'kills' => (int)$r['kills']];
         }
         return $out;
+    }
+
+    /** @return array<int,int> ID NPC => tanda (0 = tanpa tanda) */
+    public function signs(int $actor): array
+    {
+        $state = $this->state($actor);
+        $signs = array_fill_keys([self::CHIEF, self::HUNTER, self::SEAMSTRESS, self::YOUTH, self::WELL], 0);
+        $rank = [0 => 0, self::SIGN_DOING => 1, self::SIGN_AVAILABLE => 2, self::SIGN_SUBMIT => 3];
+        $mark = static function (int $npc, int $sign) use (&$signs, $rank): void {
+            if ($rank[$sign] > $rank[$signs[$npc]]) {
+                $signs[$npc] = $sign;
+            }
+        };
+        foreach (self::LIST as $id => $q) {
+            $s = $state[$id] ?? null;
+            if ($s === null) {
+                if ($id === 1 || !empty($state[$id - 1]['done'])) {
+                    $mark($q[1], self::SIGN_AVAILABLE);
+                }
+            } elseif (!$s['done']) {
+                $mark($q[2], $q[8] && $s['kills'] < $q[8][2] ? self::SIGN_DOING : self::SIGN_SUBMIT);
+            }
+        }
+        return $signs;
+    }
+
+    /** Karakter baru: tutorial klien aktif sampai quest pertama diambil. */
+    public function isNewbie(int $actor): bool
+    {
+        return !isset($this->state($actor)[1]);
+    }
+
+    public function writeSigns(Packet $p, int $actor): Packet
+    {
+        $signs = $this->signs($actor);
+        $p->wByte(count($signs));
+        foreach ($signs as $npc => $sign) {
+            $p->wByte($npc)->wByte($sign);
+        }
+        return $p;
     }
 
     private static function utf(string $s): string
@@ -62,7 +107,7 @@ final class Quests
         [$name, , $target, $summary, $offer, $done, $exp, $silver, $kill] = self::LIST[$id];
         [$gx, $gy] = Monsters::position($target);
         $b = pack('n', $id) . self::utf($name) . pack('C', 1) . self::utf($summary) . self::utf($offer)
-            . pack('n2C', 0, World::MAP_ID, $target) . pack('nC2', World::MAP_ID, $gx, $gy)
+            . pack('n2C', self::SHOW_GUIDE | ($id === 1 ? self::GUIDE_MISSION : 0), World::MAP_ID, $target) . pack('nC2', World::MAP_ID, $gx, $gy)
             . self::utf($offer) . self::utf($summary) . self::utf($done)
             . pack('Nn2', $exp, 0, $silver) . pack('C2', 0, 0);   // tanpa hadiah barang
         if ($id > 1) {                                             // syarat terima: quest sebelumnya selesai
@@ -115,13 +160,13 @@ final class Quests
             return (new Packet(14502))->wByte(1)->wStr('Quest belum bisa diambil');
         }
         $this->db->run('INSERT INTO quests(actor_id, quest_id) VALUES(?,?)', [$actor, $id]);
-        return (new Packet(14502))->wByte(0)->wByte(0)->wByte(0);
+        return $this->writeSigns((new Packet(14502))->wByte(0), $actor)->wByte(0);
     }
 
     public function abandon(int $actor, int $id): Packet
     {
         $this->db->run('DELETE FROM quests WHERE actor_id=? AND quest_id=? AND done=0', [$actor, $id]);
-        return (new Packet(14504))->wByte(0)->wByte(0);
+        return $this->writeSigns((new Packet(14504))->wByte(0), $actor);
     }
 
     public function submit(int $actor, int $npc, int $id): Packet
@@ -144,8 +189,8 @@ final class Quests
         $this->db->run('UPDATE actors SET level=?, exp=?, money=money+? WHERE id=?', [$level, $exp, $silver, $actor]);
         $this->db->run('UPDATE quests SET done=1 WHERE actor_id=? AND quest_id=?', [$actor, $id]);
 
-        $out = (new Packet(14503))->wByte(0)->wByte(0)          // hasil, status NPC
-            ->wByte(1)->wShort(0)->wInt(0)->wInt(0)             // tandai selesai, biaya
+        $out = $this->writeSigns((new Packet(14503))->wByte(0), $actor);
+        $out->wByte(1)->wShort(0)->wInt(0)->wInt(0)             // tandai selesai, biaya
             ->wInt(0)->wInt($silver)->wInt($gain)->wByte($up);
         if ($up) {
             $out->wInt($exp)->wInt(Stats::expMax($level))->wShort(0)->wByte(0);

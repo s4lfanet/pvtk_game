@@ -40,7 +40,7 @@ final class Monsters
     }
 
     /** Data NPC (di-gzip) untuk NPC.parseNPCData; tipe 1 = monster di peta. */
-    public static function npcData(): string
+    public static function npcData(array $signs = [], bool $newbie = false): string
     {
         $utf = static fn(string $s) => pack('n', strlen($s)) . $s;
         $b = pack('C', count(self::SPAWNS) + count(self::PEOPLE));
@@ -53,10 +53,12 @@ final class Monsters
                 . pack('nC', $group, 30);               // battleID, jeda muncul
         }
         foreach (self::PEOPLE as $i => [$name, $sprite, $gx, $gy, $type, $talk]) {
-            $b .= pack('C4', 0, count(self::SPAWNS) + $i + 1, 0, $type)
+            $id = count(self::SPAWNS) + $i + 1;
+            $status = 3 | ($newbie && $id === Quests::CHIEF ? 128 : 0);   // 128 = NPC pemandu
+            $b .= pack('C4', $signs[$id] ?? 0, $id, 0, $type)
                 . pack('n2', $sprite, 0)
                 . $utf($name) . $utf($talk) . $utf($talk)
-                . pack('C6', 3, 0, $gx, $gy, 0, 0);
+                . pack('C6', $status, 0, $gx, $gy, 0, 0);
             if ($type === 2) {
                 $b .= $utf('Beli ramuan') . pack('n', Items::SHOP_ID);
             }
