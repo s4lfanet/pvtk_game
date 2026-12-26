@@ -6,7 +6,7 @@ HOST="${1:?Pakai: sudo ./install.sh <IP-atau-domain-VPS>}"
 SRC="$(cd "$(dirname "$0")" && pwd)"
 
 apt-get update
-apt-get install -y php-cli php-sqlite3 php-mbstring socat openssl
+apt-get install -y curl php-cli php-sqlite3 php-mbstring socat openssl
 php -r 'exit(PHP_VERSION_ID >= 80100 ? 0 : 1);' || { echo "Butuh PHP 8.1+ (pakai Ubuntu 22.04+ atau Debian 12+)"; exit 1; }
 id pvtk &>/dev/null || useradd --system --home /var/lib/pvtk --shell /usr/sbin/nologin pvtk
 install -d /opt/pvtk /opt/pvtk/src /opt/pvtk/admin
@@ -88,7 +88,7 @@ chmod 755 /usr/local/sbin/pvtk-admin-password
 systemctl daemon-reload
 systemctl enable pvtk pvtk-admin pvtk-admin-https
 systemctl restart pvtk pvtk-admin pvtk-admin-https
-if command -v ufw >/dev/null; then ufw allow 30000/tcp; ufw allow 8443/tcp; fi
+if command -v ufw >/dev/null; then ufw allow 30000/tcp; ufw status | grep -q 8443 || ufw allow 8443/tcp; fi   # jangan timpa aturan panel yang sudah ada
 runuser -u pvtk -- env PVTK_DB=/var/lib/pvtk/pvtk.sqlite php /opt/pvtk/admin-password.php
-echo "Panel admin: https://$HOST:8443"
+echo "Panel admin: https://$HOST:8443 (tidak terbuka? sudo bash buka-port-panel.sh)"
 echo "Selesai. Log: journalctl -u pvtk -f"

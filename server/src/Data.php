@@ -7,20 +7,23 @@ declare(strict_types=1);
  */
 final class Data
 {
-    public const KINDS = ['item', 'monster', 'group', 'spawn', 'npc', 'quest', 'skill', 'dungeon'];
+    public const KINDS = ['item', 'equip', 'monster', 'group', 'spawn', 'npc', 'quest', 'skill', 'dungeon'];
     public const DUNGEON_FROM = 100, DUNGEON_TO = 139;      // ID peta dungeon
 
     public static array $item = [];      // id => [nama, info, ikon, harga, power, nilai, kualitas, tumpukan, dijual]
-    public static array $monster = [];   // id => [nama, sprite (negatif = manusia), level, hp, atkMin, atkMax, exp, silver]
+    public static array $equip = [];     // id => lihat konstanta di Gear
+    public static array $goods = [];     // semua barang: $item + $equip dalam bentuk $item
+    public static array $monster = [];   // id => [nama, sprite (negatif = manusia), level, hp, atkMin, atkMax, exp, silver, jatuhan (-1 acak), peluang %]
     public static array $group = [];     // id => [monster, jumlah, pembantu]
     public static array $spawn = [];     // peta => [[grup, x, y], ...]
     public static array $npc = [];       // id => [peta, nama, x, y, tipe, ucapan]
-    public static array $quest = [];     // id => [judul .. silver, buruan[], hadiah barang, syarat, faksi (0 semua, 1 Barat, 2 Timur)]
+    public static array $quest = [];     // id => [judul .. silver, buruan[], hadiah barang, syarat, faksi (0 semua, 1 Barat, 2 Timur), perlengkapan[]]
     public static array $skill = [];     // id => [nama, info, level, efek, nilai, tambahan, [jenis, sasaran, MP, animasi]|null, job]
     public static array $dungeon = [];   // peta => [nama, level, jatah harian, bonus EXP %, tema peta, aktif, [[grup, x, y], ...]]
     public static array $settings = [];
 
     private const SETTINGS = ['exp' => '100', 'silver' => '100', 'notice' => '', 'register' => '', 'version' => '0'];
+    private const ADDED = ['monster' => [8 => 0, 9 => 0], 'quest' => [12 => []]];   // kolom yang ditambahkan belakangan
     private static float $checked = 0.0;
 
     /** @return array<string,array> isi bawaan */
@@ -28,9 +31,9 @@ final class Data
     {
         $item = [];
         foreach (Items::CATALOG as $id => $i) {
-            $item[$id] = [...$i, (int)in_array($id, Items::SHOP, true)];
+            $item[$id] = [...$i, (int)in_array($id, Items::GENERAL, true)];
         }
-        $monster = array_map(static fn($m, $id) => array_replace($m, [1 => $m[1] ?: -$id]), Monsters::TYPES, array_keys(Monsters::TYPES));
+        $monster = array_map(static fn($m, $id) => [...array_replace($m, [1 => $m[1] ?: -$id]), ...(Monsters::DROPS[$id] ?? [0, 0])], Monsters::TYPES, array_keys(Monsters::TYPES));
         $group = [];
         foreach (Monsters::GROUPS as $id => [$type, $positions]) {
             $group[$id] = [$type, count($positions), Monsters::HELPERS[$id] ?? 0];
@@ -39,7 +42,7 @@ final class Data
         foreach (Quests::LIST as $id => $q) {
             $hunt = $q[8] ?? [];
             $quest[$id] = [...array_slice($q, 0, 8), $hunt && !is_array($hunt[0]) ? [$hunt] : $hunt, $q[9] ?? 0, Quests::PREV[$id],
-                in_array($id, Quests::WEST, true) ? 1 : (in_array($id, Quests::EAST, true) ? 2 : 0)];
+                in_array($id, Quests::WEST, true) ? 1 : (in_array($id, Quests::EAST, true) ? 2 : 0), Quests::GEAR[$id] ?? []];
         }
         $skill = [];
         foreach (Skills::SHOPS as $job => $list) {
@@ -47,7 +50,7 @@ final class Data
                 $skill[$id] = [...$s, $job];
             }
         }
-        return ['item' => $item, 'monster' => array_combine(array_keys(Monsters::TYPES), $monster), 'group' => $group,
+        return ['item' => $item, 'equip' => Gear::defaults(), 'monster' => array_combine(array_keys(Monsters::TYPES), $monster), 'group' => $group,
             'spawn' => Monsters::SPAWNS, 'npc' => Monsters::PEOPLE, 'quest' => $quest, 'skill' => $skill, 'dungeon' => Monsters::DUNGEONS];
     }
 
@@ -57,11 +60,16 @@ final class Data
         foreach ($db->run('SELECT kind, id, json FROM game_data ORDER BY id')->fetchAll() as $r) {
             $value = json_decode($r['json'], true);
             if (isset($all[$r['kind']]) && is_array($value)) {
-                $all[$r['kind']][(int)$r['id']] = $value;
+                $all[$r['kind']][(int)$r['id']] = $value + (self::ADDED[$r['kind']] ?? []);
             }
         }
         foreach (self::KINDS as $kind) {
             self::$$kind = $all[$kind];
+        }
+        self::$goods = self::$item;
+        foreach (self::$equip as $id => $g) {
+            self::$goods[$id] = [$g[Gear::NAME], '', $g[Gear::ICON], $g[Gear::PRICE], 0, 0, $g[Gear::GRADE], 1,
+                $g[Gear::SOLD] ? (Gear::isWeapon($g[Gear::TYPE]) || $g[Gear::TYPE] === Gear::MOUNT ? Gear::WEAPON_SHOP : Gear::ARMOR_SHOP) : 0];
         }
         self::$settings = array_column($db->run('SELECT k, v FROM settings')->fetchAll(), 'v', 'k') + self::SETTINGS;
     }
@@ -121,11 +129,28 @@ final class Data
             }
         }
         foreach ($db->run('SELECT DISTINCT item_id FROM items')->fetchAll(PDO::FETCH_COLUMN) as $id) {
-            if (!isset(self::$item[$id])) {
+            if (!isset(self::$goods[$id])) {
                 return "Barang $id masih dimiliki pemain, jadi belum bisa dihapus.";
             }
         }
+        foreach (self::$equip as $id => $g) {
+            if (isset(self::$item[$id])) {
+                return "Nomor $id dipakai barang dan perlengkapan sekaligus.";
+            }
+            if ($g[Gear::ATK_MIN] > $g[Gear::ATK_MAX]) {
+                return "Perlengkapan $id: serangan minimum lebih besar daripada maksimum.";
+            }
+            if ($g[Gear::SOLD] && $g[Gear::PRICE] < 1) {
+                return "Perlengkapan $id: harga harus lebih dari 0 kalau dijual.";
+            }
+        }
+        if (max(0, ...array_count_values(array_column(self::$goods, 8))) > 120) {
+            return 'Terlalu banyak barang di satu toko (maksimum 120).';
+        }
         foreach (self::$monster as $id => $m) {
+            if ($m[8] > 0 && !isset(self::$goods[$m[8]])) {
+                return "Monster $id menjatuhkan barang yang tidak ada.";
+            }
             if ($m[4] > $m[5]) {
                 return "Monster $id: serangan minimum lebih besar daripada maksimum.";
             }
@@ -171,7 +196,7 @@ final class Data
                     return "Quest $id memburu monster yang tidak ada.";
                 }
             }
-            if ($q[9] && !isset(self::$item[$q[9]])) {
+            if (array_diff(array_filter([$q[9], ...$q[12]]), array_keys(self::$goods))) {
                 return "Quest $id memberi barang yang tidak ada.";
             }
             if ($q[11]) {                                     // NPC dan syarat harus bisa dicapai faksinya

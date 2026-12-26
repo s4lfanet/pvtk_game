@@ -42,7 +42,7 @@ final class Database
         }
         $cols = array_column($this->pdo->query('PRAGMA table_info(actors)')->fetchAll(), 'name');
         foreach (['gx' => 13, 'gy' => 11, 'delete_at' => 0, 'exp' => 0, 'money' => 0, 'map' => 1,
-            'add_str' => 0, 'add_con' => 0, 'add_agi' => 0, 'add_int' => 0, 'add_wis' => 0] as $c => $default) {
+            'add_str' => 0, 'add_con' => 0, 'add_agi' => 0, 'add_int' => 0, 'add_wis' => 0, 'armed' => 0] as $c => $default) {
             if (!in_array($c, $cols, true)) {
                 $this->pdo->exec("ALTER TABLE actors ADD COLUMN $c INTEGER DEFAULT $default");
             }

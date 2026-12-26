@@ -6,7 +6,7 @@ final class Items
 {
     public const SHOP_ID = 1;
     private const FIRST_SLOT = 30;   // PlayerBag.BAG_START
-    private const SLOTS = 20;
+    private const SLOTS = 60;             // 2 tas x 30, sama dengan klien
     private const STACK = 99;
     private const TYPE_USE = 27;     // ITEM_TYPE_ANYTIME_USE
 
@@ -18,15 +18,19 @@ final class Items
         1 => ['Ramuan HP Kecil', 'Memulihkan 100 HP', 1, 10, 49, 100, 0, self::STACK],
         2 => ['Ramuan HP Besar', 'Memulihkan 300 HP', 2, 30, 49, 300, 0, self::STACK],
         3 => ['Ramuan MP', 'Memulihkan 80 MP', 3, 16, 51, 80, 0, self::STACK],
-        self::FALCON_EGG => ['新手猎鹰蛋 Telur Elang', 'Gunakan untuk menetaskan elang yang ikut bertarung.', 7, 0, self::PET_EGG, 1, 3, 1],
+        self::FALCON_EGG => ['新手猎鹰蛋 Telur Elang', 'Gunakan untuk menetaskan elang yang ikut bertarung.', 7, 0, self::PET_EGG, 1, 2, 1],
     ];
-    public const SHOP = [1, 2, 3];   // yang dijual pedagang
+    public const GENERAL = [1, 2, 3];   // yang dijual pedagang
 
-    public function __construct(private Database $db, public readonly Pets $pets) {}
+    public function __construct(private Database $db, public readonly Pets $pets, public readonly Gear $gear) {}
 
     /** Item.fromBytesAtts2 untuk barang pakai (kelas 4). */
-    private static function writeAttributes(Packet $p, int $id): void
+    public static function writeAttributes(Packet $p, int $id): void
     {
+        if (isset(Data::$equip[$id])) {
+            Gear::writeAttributes($p, $id, Data::$equip[$id]);
+            return;
+        }
         [$name, $info, $icon, $price, $power, $value, $grade, $stack] = Data::$item[$id];
         $p->wByte(self::TYPE_USE)->wShort($id)->wStr($name)->wByte($icon)->wStr($info)
             ->wByte($grade)->wByte(0)->wByte($stack)          // grade, ikat, tumpukan
@@ -36,10 +40,13 @@ final class Items
             ->wByte(0);                                       // syarat VIP
     }
 
-    public static function writeShop(Packet $p): void
+    /** Toko 1 ramuan, 2 senjata, 3 baju. Toko perlengkapan hanya menampilkan yang cocok untuk kelas pembeli. */
+    public static function writeShop(Packet $p, int $shop, int $job): void
     {
-        $sold = array_filter(Data::$item, static fn($i) => $i[8]);
-        $p->wByte(0)->wByte(count($sold));            // hasil, jumlah
+        $sold = array_filter(Data::$goods, static fn($i, $id) => $i[8] === $shop
+            && (!isset(Data::$equip[$id]) || Gear::fits(Data::$equip[$id], $job)), ARRAY_FILTER_USE_BOTH);
+        uksort($sold, static fn($x, $y) => [Data::$equip[$x][Gear::LEVEL] ?? 0, $x] <=> [Data::$equip[$y][Gear::LEVEL] ?? 0, $y]);
+        $p->wByte(0)->wByte(count($sold));                    // hasil, jumlah
         foreach ($sold as $id => $item) {
             self::writeAttributes($p, $id);
             $p->wInt(0)->wInt(0)->wInt($item[3])              // harga: hanya silver
@@ -64,7 +71,7 @@ final class Items
     /** Item.fromBytes. */
     public static function writeItem(Packet $p, int $id, int $count, int $slot): void
     {
-        $p->wShort($count)->wShort(0)->wByte(0)->wByte(0)->wShort(0)->wShort($slot)->wByte(0);
+        $p->wShort($count)->wShort(isset(Data::$equip[$id]) ? 200 : 0)->wByte(0)->wByte(0)->wShort(0)->wShort($slot)->wByte(0);
         self::writeAttributes($p, $id);
     }
 
@@ -86,11 +93,32 @@ final class Items
         return $this->db->run('SELECT * FROM items WHERE actor_id=? AND slot=?', [$actor, $slot])->fetch() ?: null;
     }
 
+    public function tidy(int $actor): void
+    {
+        $this->db->pdo->beginTransaction();
+        $rows = $this->db->run('SELECT item_id, SUM(qty) AS qty FROM items WHERE actor_id=? AND slot>=30 GROUP BY item_id ORDER BY MIN(slot)', [$actor])->fetchAll();
+        $this->db->run('DELETE FROM items WHERE actor_id=? AND slot>=30', [$actor]);
+        foreach ($rows as $r) {
+            $stack = Data::$goods[(int)$r['item_id']][7];
+            for ($left = (int)$r['qty']; $left > 0; $left -= $stack) {
+                $this->db->run('INSERT INTO items(actor_id,slot,item_id,qty) VALUES(?,?,?,?)',
+                    [$actor, $this->freeSlot($actor), $r['item_id'], min($left, $stack)]);
+            }
+        }
+        $this->db->pdo->commit();
+    }
+
+    public function free(int $actor): int
+    {
+        return self::SLOTS - (int)$this->db->run('SELECT (SELECT COUNT(*) FROM items WHERE actor_id=? AND slot>=30) + (SELECT COUNT(*) FROM pets WHERE actor_id=? AND slot>=30)',
+            [$actor, $actor])->fetchColumn();
+    }
+
     /** @return bool false bila tas penuh */
     public function add(int $actor, int $id, int $count): bool
     {
         $st = $this->db->run('SELECT slot FROM items WHERE actor_id=? AND item_id=? AND qty+?<=? ORDER BY slot LIMIT 1',
-            [$actor, $id, $count, Data::$item[$id][7]]);
+            [$actor, $id, $count, Data::$goods[$id][7]]);
         $slot = $st->fetchColumn();
         if ($slot !== false) {
             $this->db->run('UPDATE items SET qty=qty+? WHERE actor_id=? AND slot=?', [$count, $actor, $slot]);

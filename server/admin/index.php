@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /** Panel admin PVTK. Dijalankan hanya di 127.0.0.1 (php -S); HTTPS ditangani socat. Lihat install.sh. */
-foreach (['Packet', 'Database', 'World', 'Stats', 'Data', 'Monsters', 'Pets', 'Items', 'Quests', 'Sprites', 'Skills'] as $file) {
+foreach (['Packet', 'Database', 'World', 'Stats', 'Data', 'Monsters', 'Pets', 'Gear', 'Items', 'Quests', 'Sprites', 'Skills'] as $file) {
     require_once __DIR__ . "/../src/$file.php";
 }
 require __DIR__ . '/fields.php';
@@ -104,7 +104,7 @@ if ($post && $here === 'logout') {
 if ($here === 'players') {
     $id = (int)($_GET['id'] ?? 0);
     $pets = new Pets($db);
-    $items = new Items($db, $pets);
+    $items = new Items($db, $pets, new Gear($db));
     if ($post && $id === 0) {
         $user = trim((string)($_POST['username'] ?? ''));
         if (!preg_match('/^\w{4,20}$/u', $user)) {
@@ -146,10 +146,10 @@ if ($here === 'players') {
         } elseif ($do === 'item') {
             $item = (int)($_POST['item'] ?? 0);
             $count = max(1, min(99, (int)($_POST['count'] ?? 1)));
-            if (!isset(Data::$item[$item])) {
+            if (!isset(Data::$goods[$item])) {
                 go("?p=players&id=$id", 'Barang tidak dikenal.', false);
             }
-            $count = min($count, Data::$item[$item][7]);
+            $count = min($count, Data::$goods[$item][7]);
             if (!$items->add($id, $item, $count)) {
                 go("?p=players&id=$id", 'Tas pemain penuh.', false);
             }
@@ -162,7 +162,7 @@ if ($here === 'players') {
     $num = static fn(string $l, string $n) => "<label>$l<input type=\"number\" name=\"$n\" min=\"0\" value=\"" . h($a[$n]) . '" required></label>';
     $have = '';
     foreach ($db->run('SELECT * FROM items WHERE actor_id=? ORDER BY slot', [$id])->fetchAll() as $r) {
-        $have .= '<li>' . h((Data::$item[$r['item_id']][0] ?? $r['item_id']) . " x$r[qty]") . '</li>';
+        $have .= '<li>' . h((Data::$goods[$r['item_id']][0] ?? $r['item_id']) . " x$r[qty]") . '</li>';
     }
     foreach ($pets->all($id) as $r) {
         $have .= '<li>Pet: ' . h("$r[name], level $r[level]") . ((int)$r['slot'] === Pets::ACTIVE ? ' (aktif)' : '') . '</li>';
@@ -170,7 +170,7 @@ if ($here === 'players') {
     page($a['name'], '<p>Minta pemain keluar dulu sebelum datanya diubah.</p><form method="post" class="card">' . csrf() . '<input type="hidden" name="do" value="stats">'
         . $num('Level', 'level') . $num('EXP', 'exp') . $num('Silver', 'money') . '<label>Pindahkan ke peta' . select('map', $maps, null, 'Peta', 'Jangan pindahkan')
         . '</label><button>Simpan</button></form><form method="post" class="card">' . csrf() . '<input type="hidden" name="do" value="item"><h2>Isi tas</h2><ul>'
-        . ($have ?: '<li>Kosong</li>') . '</ul><label>Beri barang' . select('item', names(Data::$item), null, 'Barang')
+        . ($have ?: '<li>Kosong</li>') . '</ul><label>Beri barang' . select('item', names(Data::$goods), null, 'Barang')
         . '</label><label>Jumlah<input type="number" name="count" min="1" max="99" value="1"></label><button>Beri</button></form><form method="post" class="card">' . csrf()
         . '<input type="hidden" name="do" value="reset"><h2>Atur ulang poin</h2><p>Semua poin atribut dan skill dikembalikan untuk dibagi lagi. Silver yang dipakai belajar skill tidak kembali.</p><button class="danger">Atur ulang poin</button></form>', $here);
 }
@@ -216,6 +216,7 @@ if (!isset($_GET['id'])) {
         $r = $list[$id];
         $note = match ($here) {
             'item' => $r[8] ? "$r[3] silver" : 'tidak dijual',
+            'equip' => Gear::TYPES[$r[1]] . ", Lv $r[2], " . Gear::CLASSES[$r[4]],
             'monster' => "Lv $r[2], HP $r[3], serangan $r[4]-$r[5]",
             'group' => $r[2] ? 'dibantu ' . Monsters::FIGHTERS[$r[2]][0] : 'tanpa pembantu',
             'spawn' => count($r) . ' kelompok',
@@ -295,6 +296,11 @@ foreach (fields($here) as $i => $f) {
         $form .= '<p class="hint">Kosongkan jenis serangan untuk skill pasif.</p><div class="row">' . select("{$name}[0]", ATTACKS, $cell($value, 0) === '' ? null : $cell($value, 0), 'Jenis serangan', 'Pasif')
             . select("{$name}[1]", TARGETS, $cell($value, 1), 'Sasaran') . "<input type=\"number\" name=\"{$name}[2]\" min=\"0\" max=\"1000\" aria-label=\"Biaya MP\" placeholder=\"MP\" value=\"" . h($cell($value, 2) ?? 8) . '">'
             . select("{$name}[3]", ANIMATIONS, $cell($value, 3), 'Animasi') . '</div>';
+    } elseif ($type === 'gears') {
+        $form .= '<p class="hint">Pemain hanya menerima yang cocok untuk kelasnya.</p>';
+        for ($k = 0; $k < 5; $k++) {
+            $form .= select("{$name}[$k]", $f[2], is_scalar($value[$k] ?? null) ? $value[$k] : null, 'Hadiah perlengkapan', 'Tidak ada');
+        }
     } elseif ($type === 'hunts') {
         for ($k = 0; $k < 3; $k++) {
             $r = $value[$k] ?? null;

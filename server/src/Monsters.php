@@ -27,32 +27,37 @@ final class Monsters
         // Fengshu Lin (Barat)
         30 => ['腐化的豹子 Macan Busuk', 532, 6, 210, 13, 20, 90, 22],
         31 => ['腐化的野狼 Serigala Busuk', 535, 6, 190, 14, 21, 90, 22],
-        32 => ['邪灵屠夫 Xieling Tufu', 547, 9, 700, 26, 38, 420, 150],
+        32 => ['邪灵屠夫 Xieling Tufu', 547, 9, 1100, 30, 44, 420, 150],
         33 => ['邪灵使者 Xieling Shizhe', 0, 8, 210, 16, 24, 110, 28],
         34 => ['邪灵刺客 Xieling Cike', 0, 8, 190, 19, 28, 115, 28],
         35 => ['邪恶的邪灵 Xie\'e Xieling', 518, 10, 480, 26, 38, 260, 70],
         // dungeon; level mengikuti urutan dungeon di versi Cina, angka lain buatan sendiri
-        60 => ['花精灵 Peri Bunga', 506, 14, 420, 34, 48, 300, 60],
-        61 => ['光精灵 Peri Cahaya', 507, 15, 440, 36, 52, 320, 64],
-        62 => ['森林女王 Ratu Hutan', 519, 17, 1700, 52, 74, 1500, 400],
-        63 => ['古墓骷髅 Tengkorak Makam', 509, 19, 620, 48, 68, 480, 90],
-        64 => ['古墓将军 Jenderal Makam', 510, 20, 680, 52, 72, 520, 96],
-        65 => ['汉王 Raja Han', 502, 22, 2600, 72, 100, 2400, 650],
-        66 => ['月狼 Serigala Bulan', 527, 24, 860, 64, 90, 720, 130],
-        67 => ['月牙狮 Singa Sabit', 532, 25, 920, 68, 96, 760, 136],
-        68 => ['月牙魔王 Raja Iblis Sabit', 539, 27, 3600, 94, 130, 3600, 950],
+        60 => ['花精灵 Peri Bunga', 506, 14, 1100, 80, 115, 300, 60],
+        61 => ['光精灵 Peri Cahaya', 507, 15, 1200, 85, 120, 320, 64],
+        62 => ['森林女王 Ratu Hutan', 519, 17, 5000, 130, 180, 1500, 400],
+        63 => ['古墓骷髅 Tengkorak Makam', 509, 19, 1700, 115, 160, 480, 90],
+        64 => ['古墓将军 Jenderal Makam', 510, 20, 1850, 120, 170, 520, 96],
+        65 => ['汉王 Raja Han', 502, 22, 8000, 180, 240, 2400, 650],
+        66 => ['月狼 Serigala Bulan', 527, 24, 2400, 150, 210, 720, 130],
+        67 => ['月牙狮 Singa Sabit', 532, 25, 2600, 155, 220, 760, 136],
+        68 => ['月牙魔王 Raja Iblis Sabit', 539, 27, 11500, 230, 310, 3600, 950],
+        50 => ['斑点豹 Macan Tutul', 532, 9, 200, 18, 27, 110, 28],
         // Shenjian Guangchang (Timur); sprite 0 = manusia
         40 => ['魔枪兵 Mo Qiangbing', 0, 6, 190, 13, 20, 80, 20],
         41 => ['魔刀兵 Mo Daobing', 0, 6, 200, 14, 21, 85, 21],
         42 => ['魔弓手 Mo Gongshou', 0, 7, 180, 16, 24, 90, 22],
         43 => ['魔道士 Mo Daoshi', 0, 7, 190, 16, 24, 90, 22],
-        44 => ['魔屠夫 Mo Tufu', 0, 9, 650, 26, 38, 400, 150],
+        44 => ['魔屠夫 Mo Tufu', 0, 9, 1000, 30, 44, 400, 150],
         45 => ['红衣刀客 Hongyi Daoke', 0, 8, 210, 17, 25, 105, 26],
         46 => ['白衣刀客 Baiyi Daoke', 0, 8, 210, 17, 25, 105, 26],
-        47 => ['Zhi Tianxiao', 0, 10, 760, 28, 42, 480, 180],
+        47 => ['Zhi Tianxiao', 0, 10, 1500, 34, 50, 480, 180],
         48 => ['妖刀手 Yao Daoshou', 0, 9, 220, 18, 27, 120, 30],
-        49 => ['魔将 Mo Jiang', 0, 11, 520, 28, 40, 320, 90],
+        49 => ['魔将 Mo Jiang', 0, 11, 800, 32, 46, 320, 90],
     ];
+
+    // hadiah barang setelah menang: monster => [barang (-1 = perlengkapan acak sesuai kelas), peluang %]
+    public const DROPS = [32 => [-1, 50], 35 => [-1, 25], 44 => [-1, 50], 47 => [-1, 50], 49 => [-1, 25], 60 => [-1, 6], 61 => [-1, 6], 62 => [-1, 100],
+        63 => [-1, 6], 64 => [-1, 6], 65 => [-1, 100], 66 => [-1, 6], 67 => [-1, 6], 68 => [-1, 100]];
 
     // groupId => [id monster, posisi di arena]
     public const GROUPS = [
@@ -74,14 +79,14 @@ final class Monsters
         60 => [60, [2, 6]], 61 => [61, [2, 6]], 62 => [62, [4]], 63 => [63, [2, 6]], 64 => [64, [2, 6]], 65 => [65, [4]],
         66 => [66, [2, 6]], 67 => [67, [2, 6]], 68 => [68, [4]],
         40 => [40, [2, 6]], 41 => [41, [2, 6]], 42 => [42, [2, 6]], 43 => [43, [2, 6]], 44 => [44, [4]],
-        45 => [45, [2, 6]], 46 => [46, [2, 6]], 47 => [47, [4]], 48 => [48, [2, 4, 6]], 49 => [49, [4]],
+        45 => [45, [2, 6]], 46 => [46, [2, 6]], 47 => [47, [4]], 48 => [48, [2, 4, 6]], 49 => [49, [4]], 50 => [50, [2, 4, 6]],
     ];
 
     // NPC yang ikut bertarung di pihak pemain. Teks quest asli di APK: "Trân Ni akan membantumu" (4 Lính Tà Linh).
     // Di teks asli hanya untuk grup 5; grup 4 dan 6 (medan yang sama) dan Ziyan (Timur, 7-10) ditambahkan agar pemain baru terbantu.
     public const HELPERS = [4 => 20, 5 => 20, 6 => 20, 7 => 21, 8 => 21, 9 => 21, 10 => 21,
         30 => 22, 31 => 22, 32 => 22, 33 => 22, 34 => 22, 35 => 22, 36 => 22,
-        40 => 23, 41 => 23, 42 => 23, 43 => 23, 44 => 23, 45 => 23, 46 => 23, 47 => 23, 48 => 23, 49 => 23];       // groupId => id di FIGHTERS
+        40 => 23, 41 => 23, 42 => 23, 43 => 23, 44 => 23, 45 => 23, 46 => 23, 47 => 23, 48 => 23, 49 => 23, 50 => 23];       // groupId => id di FIGHTERS
     public const FIGHTERS = [
         22 => ['珍妮 Zhenni', 416, 11, 520, 34, 48],     // versi lebih kuat untuk peta lanjutan
         23 => ['紫嫣 Ziyan', 419, 11, 480, 32, 45],
@@ -97,7 +102,7 @@ final class Monsters
         World::FOREST => [[30, 7, 11], [30, 20, 9], [31, 6, 16], [31, 20, 14], [36, 17, 18], [36, 8, 23], [33, 22, 19], [33, 17, 25],
             [34, 5, 21], [34, 9, 28], [35, 22, 25], [32, 12, 30]],      // posisi Tufu dari teks APK
         World::SQUARE => [[40, 9, 11], [40, 18, 11], [41, 6, 14], [41, 21, 14], [42, 19, 16], [43, 22, 12], [44, 13, 20],
-            [45, 9, 24], [46, 18, 24], [47, 13, 26], [48, 9, 29], [48, 18, 29], [49, 13, 31]],
+            [45, 9, 24], [46, 18, 24], [47, 13, 26], [48, 9, 29], [48, 18, 29], [49, 13, 31], [50, 3, 12], [50, 24, 13], [50, 4, 30], [50, 24, 30]],
     ];
 
     // Dungeon: nama, level, jatah harian, bonus EXP %, peta yang dipakai sebagai bentuk, aktif, [grup, x, y]
@@ -120,6 +125,8 @@ final class Monsters
         9 => [World::VILLAGE, '悲剧哥 Beiju Ge', 5, 19, 0, 'Haah...'],
         10 => [World::VILLAGE, '村井 Penjaga Sumur', 17, 9, 0, 'Air sumur desa ini jernih sekali.'],
         11 => [World::VILLAGE, '商人 Pedagang', 20, 14, 2, 'Silakan lihat ramuan saya.'],
+        19 => [World::VILLAGE, '铁匠 Pandai Besi', 22, 15, 2, 'Senjata tajam dan serigala jinak, semuanya ada.'],
+        25 => [World::VILLAGE, '裁缝 Penjahit', 6, 14, 2, 'Baju zirah, jubah, dan cincin.'],
         12 => [World::VILLAGE, '轩姐 Xuan Jie', 4, 31, 3, 'Mau meninggalkan desa? Aku bisa mengantarmu.'],
         13 => [World::VILLAGE, '东海 Donghai', 15, 15, 0, 'Akulah Donghai yang tersohor!'],
         // guru skill; tiap faksi hanya melihat guru faksinya (nama dari kamus APK)
@@ -150,6 +157,7 @@ final class Monsters
         53 => [World::SQUARE, '蜀山弟子 Murid Shushan', 15, 4, 3, 'Kembali ke Yingke Dian?'],
     ];
 
+    private const SHOPS = [19 => [Gear::WEAPON_SHOP, 'Beli senjata'], 25 => [Gear::ARMOR_SHOP, 'Beli baju dan cincin']];
     // jumlah musuh => tempatnya di arena (barisan depan)
     private const POSITIONS = [1 => [4], 2 => [2, 6], 3 => [2, 4, 6], 4 => [0, 2, 6, 8], 5 => [0, 2, 4, 6, 8]];
     private const TEACHERS = [14 => 1, 15 => 2, 16 => 3, 17 => 4];   // NPC => toko skill (= job)
@@ -254,7 +262,8 @@ final class Monsters
                 . $utf($name) . $utf($talk) . $utf($talk)
                 . pack('C6', $status, 0, $gx, $gy, 0, 0);
             if ($type === 2) {
-                $b .= $utf('Beli ramuan') . pack('n', Items::SHOP_ID);
+                [$shop, $offer] = self::SHOPS[$id] ?? [Items::SHOP_ID, 'Beli ramuan'];
+                $b .= $utf($offer) . pack('n', $shop);
             } elseif ($type === 7) {
                 $b .= $utf('Belajar skill') . pack('n', self::TEACHERS[$id]);
             } elseif ($type === 3) {

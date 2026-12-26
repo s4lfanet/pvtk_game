@@ -37,7 +37,7 @@ Cổng Làng (5 quest). Tombol Auto-Track jalan.
 NPC toko menjual ramuan HP kecil/besar dan MP. Karakter baru mulai dengan 50 silver.
 
 Tata peta, urutan persis quest, kalimat, dan angka monster buatan sendiri (nama NPC dan peta mengikuti teks di APK).
-Belum: chat negara/tim/aliansi, perlengkapan, tunggangan, party, skill pet.
+Belum: chat negara/tim/aliansi, party, skill pet, set/permata/peningkatan perlengkapan.
 Opcode yang belum ditangani tercatat di `journalctl -u pvtk` sebagai [belum diimplementasi].
 
 Untuk pribadi dan teman dekat. Lalu lintas game tidak terenkripsi: pakai password khusus.
@@ -68,3 +68,14 @@ dungeon, quest, skill, NPC, pengali EXP/silver, pengumuman, dan pendaftaran.
 - Dungeon memakai bentuk peta yang ada (ID 100-139) dan dimasuki lewat Penjaga Kota di desa. Nama dan level bawaan mengikuti versi Cina;
   monster dan angkanya buatan sendiri.
 - Uji: `tests/admin.php`.
+
+Port panel tidak terbuka: `sudo bash buka-port-panel.sh`, atau `sudo bash buka-port-panel.sh <IP>` supaya panel hanya bisa dibuka dari satu IP.
+
+## Perlengkapan
+
+- `src/Gear.php`: 110 senjata, baju, cincin, dan Serigala Putih. Nama dan ikon dari APK; ID asli bila ada di kamus, sisanya 45001-45301.
+  Dua puluhan barang memakai angka kartu asli; sisanya dihitung dengan pola yang sama (pertahanan sebanding level). Harga, gambar, dan sebagian
+  pembagian level/kelas adalah perkiraan.
+- Senjata pertama diberikan otomatis, karena klien mengambil akurasi serangan fisik dari senjata.
+- Aturan tempat pakai dan kode penampilan (icon1-3) disalin dari klien, sebab klien tidak menunggu balasan server saat memasang barang.
+- Dijual Pandai Besi (senjata, tunggangan) dan Penjahit (baju, cincin) di desa; juga hadiah quest dan jatuhan monster.

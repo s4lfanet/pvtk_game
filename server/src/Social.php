@@ -46,6 +46,15 @@ final class Social
         }
     }
 
+    /** Perlengkapan berganti: pakai kode penampilan baru. */
+    public function dressed(int $conn, array $actor): void
+    {
+        if (isset($this->players[$conn])) {
+            $this->players[$conn]['actor'] = $actor;
+            $this->petChanged($conn, $this->players[$conn]['pet']);
+        }
+    }
+
     /** Pet dipasang atau diistirahatkan: gambar ulang pemain ini di layar pemain lain. */
     public function petChanged(int $conn, ?array $pet): void
     {

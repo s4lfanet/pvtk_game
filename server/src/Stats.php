@@ -40,16 +40,21 @@ final class Stats
         return max(0, ((int)$a['level'] - 1) * self::POINTS_PER_LEVEL - $used);
     }
 
-    public static function hpMax(array $a): int
+    /** @param array $gear tambahan dari Gear::bonus */
+    public static function hpMax(array $a, array $gear): int
     {
         [$str, $con] = self::attributes($a);
-        return intdiv($con * 65, 10) + $str * 3 + 100 + ((int)$a['level'] - 1) * 40;
+        $str += $gear[1];
+        $con += $gear[3];
+        return intdiv($con * 65, 10) + $str * 3 + 100 + ((int)$a['level'] - 1) * 40 + $gear[11];
     }
 
-    public static function mpMax(array $a): int
+    public static function mpMax(array $a, array $gear): int
     {
         [, , , $int, $wis] = self::attributes($a);
-        return intdiv($int * 75, 10) + intdiv($wis * 35, 10) + 50 + ((int)$a['level'] - 1) * 10;
+        $int += $gear[7];
+        $wis += $gear[9];
+        return intdiv($int * 75, 10) + intdiv($wis * 35, 10) + 50 + ((int)$a['level'] - 1) * 10 + $gear[13];
     }
 
     public static function expMax(int $level): int

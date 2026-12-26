@@ -3,11 +3,11 @@ declare(strict_types=1);
 // Panel admin + pengaruhnya ke server game. Butuh kedua server hidup dengan PVTK_DB yang sama:
 //   php -S 127.0.0.1:8090 -t admin admin/index.php
 // Pakai: PVTK_DB=... php tests/admin.php <password admin>
-foreach (['Packet', 'Database', 'World', 'Stats', 'Data', 'Monsters', 'Pets', 'Items', 'Quests', 'Sprites', 'Skills'] as $f) {
+foreach (['Packet', 'Database', 'World', 'Stats', 'Data', 'Monsters', 'Pets', 'Gear', 'Items', 'Quests', 'Sprites', 'Skills'] as $f) {
     require __DIR__ . "/../src/$f.php";
 }
 $db = new Database(getenv('PVTK_DB'));
-const PAGES_TEST = ['item' => [1, 30100], 'monster' => [4, 7, 60], 'group' => [5, 36], 'spawn' => [1, 2, 3, 4, 5], 'npc' => [6, 18],
+const PAGES_TEST = ['item' => [1, 30100], 'equip' => [2101, 20400, 31000, 45301], 'monster' => [4, 7, 60], 'group' => [5, 36], 'spawn' => [1, 2, 3, 4, 5], 'npc' => [6, 18],
     'quest' => [1, 9, 21, 25, 31], 'skill' => [301, 304, 405], 'dungeon' => [100, 101, 102]];
 $cookie = '';
 function web(string $query, ?array $post = null): string

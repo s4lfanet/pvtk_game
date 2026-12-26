@@ -9,6 +9,7 @@ require __DIR__ . '/src/Stats.php';
 require __DIR__ . '/src/Monsters.php';
 require __DIR__ . '/src/Data.php';
 require __DIR__ . '/src/Pets.php';
+require __DIR__ . '/src/Gear.php';
 require __DIR__ . '/src/Items.php';
 require __DIR__ . '/src/Quests.php';
 require __DIR__ . '/src/Sprites.php';

@@ -14,13 +14,17 @@ final class Quests
     public const ZIYAN = 30, ELDER = 31, NGHIEM = 32, HANTUNG = 33;
     public const LEIEN = 40, SHUIYA = 41, RENYING = 50, WENYAN = 51;
     public const WEST = [7, 8, 9, 10, 11, 20, 21, 22, 23, 24, 25];
-    public const EAST = [14, 15, 16, 17, 18, 19, 26, 27, 28, 29, 30, 31, 32, 33];
+    public const EAST = [14, 15, 16, 17, 18, 19, 26, 27, 28, 29, 30, 31, 32, 33, 34];
 
     // quest => quest yang harus selesai lebih dulu (0 = tanpa syarat). Faksi: lihat WEST dan EAST, sisanya desa (semua).
     public const PREV = [1 => 0, 2 => 1, 3 => 2, 4 => 3, 5 => 4, 6 => 5, 13 => 6, 7 => 13, 8 => 7, 9 => 8, 10 => 9, 11 => 10,
         14 => 13, 15 => 14, 16 => 15, 17 => 16, 18 => 17, 19 => 18,
         20 => 11, 21 => 20, 22 => 21, 23 => 22, 24 => 23, 25 => 24,
-        26 => 19, 27 => 26, 28 => 27, 29 => 28, 30 => 29, 31 => 30, 32 => 31, 33 => 32];
+        26 => 19, 27 => 26, 28 => 27, 29 => 28, 30 => 29, 31 => 30, 32 => 31, 33 => 32, 34 => 33];
+
+    // hadiah perlengkapan; pemain hanya menerima yang cocok untuk kelasnya. Quest 9, 10, 19, 22 dan 34 dari teks APK (sebagian disesuaikan per kelas).
+    public const GEAR = [5 => [Gear::HEADBAND], 9 => [2225, 45004], 10 => [2201, 45001], 15 => [2125, 2126], 17 => [2101, 10302],
+        19 => [20303, 20003], 22 => [20404, 45002], 25 => [2202, 45005], 27 => [2109, 10802], 31 => [2103, 10304], 34 => [Gear::WHITE_WOLF]];
 
     // id => [judul, NPC pemberi, NPC tujuan, ringkasan, tawaran, ucapan selesai, exp, silver, buruan, ID barang hadiah?]
     // buruan: null, [monster, nama, jumlah], atau daftar (maksimum 3)
@@ -128,6 +132,9 @@ final class Quests
         33 => ['Tiga Jenderal Mojiao', self::RENYING, self::RENYING, 'Kalahkan 3 Mo Jiang.',
             'Tiga jenderal Mojiao maju bersama. Hadapi mereka satu per satu!',
             'Kemenangan ini akan dikenang Shushan.', 1500, 1500, [49, 'Mo Jiang', 3]],
+        34 => ['Macan Tutul Shushan', self::RENYING, self::RENYING, 'Kalahkan 20 Macan Tutul.',
+            'Aneh, kenapa macan tutul tidak lagi mengenali murid Shushan? Sepertinya kita harus melawan mereka.',
+            'Serigala putih ini sekarang temanmu. Tunggangilah!', 1500, 1000, [50, 'Macan Tutul', 20]],
     ];
 
     // tanda di atas kepala NPC
@@ -154,6 +161,19 @@ final class Quests
     private static function hunts(int $id): array
     {
         return Data::$quest[$id][8];
+    }
+
+    /** @return int[] ID semua barang hadiah quest untuk kelas ini */
+    private static function gifts(int $id, int $job): array
+    {
+        $q = Data::$quest[$id];
+        return array_values(array_filter([$q[9], ...$q[12]],
+            static fn($i) => $i && (!isset(Data::$equip[$i]) || Gear::fits(Data::$equip[$i], $job))));
+    }
+
+    private function job(int $actor): int
+    {
+        return (int)$this->db->run('SELECT job FROM actors WHERE id=?', [$actor])->fetchColumn();
     }
 
     private static function hunted(int $id, array $kills): bool
@@ -244,7 +264,7 @@ final class Quests
     }
 
     /** Format Mission.fromBytes. */
-    private static function blob(int $id, array $kills = [0, 0, 0]): string
+    private static function blob(int $id, int $job, array $kills = [0, 0, 0]): string
     {
         [$name, , $target, $summary, $offer, $done, $exp, $silver] = Data::$quest[$id];
         [$map, $gx, $gy] = Monsters::position($target);
@@ -252,12 +272,11 @@ final class Quests
             . pack('n2C', self::SHOW_GUIDE | (Data::$quest[$id][10] === 0 ? self::GUIDE_MISSION : 0), $map, $target) . pack('nC2', $map, $gx, $gy)
             . self::utf($offer) . self::utf($summary) . self::utf($done)
             . pack('Nn2', $exp, 0, $silver);
-        $gift = Data::$quest[$id][9];                        // hadiah barang; tidak ada barang pilihan
-        if ($gift) {
-            [$label, , $icon, , , , $grade] = Data::$item[$gift];
-            $b .= pack('CnC', 1, $gift, 1) . self::utf($label) . pack('C2', $icon, $grade);
-        } else {
-            $b .= pack('C', 0);
+        $gifts = self::gifts($id, $job);                           // hadiah barang; tidak ada barang pilihan
+        $b .= pack('C', count($gifts));
+        foreach ($gifts as $gift) {
+            [$label, , $icon, , , , $grade] = Data::$goods[$gift];
+            $b .= pack('nC', $gift, 1) . self::utf($label) . pack('C2', $icon, $grade);
         }
         $b .= pack('C', 0);
         $prev = Data::$quest[$id][10];
@@ -287,9 +306,10 @@ final class Quests
             }
         }
         World::bytes($p, pack('C*', ...$bits));
+        $job = $this->job($actor);
         $p->wByte(count($active));
         foreach ($active as $id => $kills) {
-            World::bytes($p, self::blob($id, $kills));
+            World::bytes($p, self::blob($id, $job, $kills));
         }
     }
 
@@ -299,9 +319,10 @@ final class Quests
         $east = $this->isEast($actor);
         $ids = array_values(array_filter(array_keys(Data::$quest),
             static fn($id) => Data::$quest[$id][1] === $npc && self::allowed($id, $east)));
+        $job = $this->job($actor);
         $out = (new Packet(14501))->wByte(count($ids));
         foreach ($ids as $id) {
-            World::bytes($out, self::blob($id));
+            World::bytes($out, self::blob($id, $job));
         }
         return $out->wByte(0)->wByte(0);   // grup monster, monster
     }
@@ -330,9 +351,12 @@ final class Quests
         if (!$q || !$s || $s['done'] || $q[2] !== $npc || !self::hunted($id, $s['kills'])) {
             return (new Packet(14503))->wByte(1)->wStr('Quest belum selesai');
         }
-        $gift = $q[9];
-        if ($gift && !$this->items->add($actor, $gift, 1)) {
-            return (new Packet(14503))->wByte(1)->wStr('Tas penuh, kosongkan satu tempat dulu');
+        $gifts = self::gifts($id, $this->job($actor));
+        if ($this->items->free($actor) < count($gifts)) {
+            return (new Packet(14503))->wByte(1)->wStr('Tas penuh, kosongkan ' . count($gifts) . ' tempat dulu');
+        }
+        foreach ($gifts as $gift) {
+            $this->items->add($actor, $gift, 1);
         }
         [, , , , , , $gain, $silver] = $q;
         $a = $this->db->run('SELECT level, exp FROM actors WHERE id=?', [$actor])->fetch();
@@ -354,8 +378,8 @@ final class Quests
             $out->wInt($exp)->wInt(Stats::expMax($level))->wShort($up * Skills::SP_PER_LEVEL)->wByte($up * Stats::POINTS_PER_LEVEL);
         }
         $out->wInt(0)->wByte(0)                                 // magic exp, magic level
-            ->wByte(0)->wByte(0)->wByte($gift ? 1 : 0);         // pet, barang hilang, barang baru
-        if ($gift) {
+            ->wByte(0)->wByte(0)->wByte(count($gifts));         // pet, barang hilang, barang baru
+        foreach ($gifts as $gift) {
             $out->wByte(1)->wByte(1)->wByte(0);                 // barang baru, jumlah, slot (dihitung klien)
             Items::writeItem($out, $gift, 1, 0);
         }

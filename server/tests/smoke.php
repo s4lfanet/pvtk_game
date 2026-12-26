@@ -228,6 +228,48 @@ $r = call($tas(3, 2, 1)->wByte(0));
 check('pet istirahat', $r->byte() === 3 && $r->short() === (int)$pet()['slot'] && (int)$pet()['slot'] >= 30);
 call($tas(2, 1, (int)$pet()['slot'])->wByte(255)->wByte(0));
 check('ganti nama pet', call((new Packet(15511))->wShort(1)->wStr('Rajawali'))->byte() === 0 && $pet()['name'] === 'Rajawali');
+// --- perlengkapan ---
+$milik = static fn(int $item) => (int)$db->query("SELECT slot FROM items WHERE item_id=$item AND actor_id=$GLOBALS[actor]")->fetchColumn();
+$pakai = static function (int $item) use ($s, $tas, $milik): int {
+    fwrite($s, $tas(0, 1, $milik($item))->wByte(255)->wByte(0)->encode());      // klien tidak menunggu balasan
+    call(new Packet(5008));
+    return $milik($item);
+};
+$ikon = static fn(string $c) => (int)$db->query("SELECT $c FROM actors WHERE id=$GLOBALS[actor]")->fetchColumn();
+check('hadiah quest sesuai kelas (Warrior)', $milik(20400) === 8 && !$milik(20005) && $milik(45301) >= 30 && $milik(2225) >= 30 && $milik(2201) >= 30 && !$milik(45001));
+fwrite($s, $tas(0, 2, 8)->wByte(0)->encode());
+call(new Packet(5008));
+check('lepas pedang awal', $milik(20400) >= 30);
+check('pasang pedang', $pakai(20400) === 8 && ($ikon('icon2') >> 6 & 255) === 17);
+check('pasang topi', $pakai(45301) === 7);
+check('ganti topi: yang lama kembali ke tas', $pakai(2225) === 7 && $milik(45301) >= 30);
+check('pasang baju', $pakai(2201) === 5 && ($ikon('icon3') >> 6 & 63) === 16);
+check('yang dipakai tidak bisa dijual atau dibuang', call((new Packet(12006))->wShort(2)->wInt(20400)->wShort(8)->wByte(1))->byte() === 255
+    && call($tas(20, 4, 8)->wInt(20400)->wByte(0))->byte() === 255);
+$db->exec("UPDATE actors SET money=9000 WHERE id=$actor");
+$r = call((new Packet(12004))->wShort(3));
+file_put_contents(sys_get_temp_dir() . '/pvtk_toko_baju.bin', $r->encode());
+check('toko baju', $r->byte() === 0 && $r->byte() > 10);
+$r = call((new Packet(12004))->wShort(2));
+file_put_contents(sys_get_temp_dir() . '/pvtk_toko_senjata.bin', $r->encode());
+check('toko senjata', $r->byte() === 0 && $r->byte() > 5);
+$beli = static fn(int $shop, int $item) => call((new Packet(12005))->wShort($shop)->wInt($item)->wByte(1)->wByte(0))->byte();
+check('barang toko lain ditolak', $beli(2, 2209) === 255);
+check('beli dua golok dan serigala', $beli(2, 20608) === 0 && $beli(2, 45201) === 0 && $beli(2, 31000) === 0);
+check('golok menggantikan pedang dua tangan', $pakai(20608) === 8 && $milik(20400) >= 30);
+check('golok kedua ke tangan kanan', $pakai(45201) === 10 && $milik(20608) === 8);
+check('pedang dua tangan melepas keduanya', $pakai(20400) === 8 && $milik(20608) >= 30 && $milik(45201) >= 30);
+check('naik serigala putih', $pakai(31000) === 15 && ($ikon('icon3') >> 22 & 15) === 5);
+check('level kurang ditolak', $beli(2, 20408) === 0 && $pakai(20408) >= 30);
+fwrite($s, $tas(0, 2, 7)->wByte(0)->encode());
+check('lepas topi', call(new Packet(5008))->byte() === 0 && $milik(2225) >= 30);
+$pakai(2225);
+$r = call((new Packet(12003))->wInt(16));
+file_put_contents(sys_get_temp_dir() . '/pvtk_rapi.bin', $r->encode());
+check('rapikan tas', $r->byte() === 0 && $milik(20400) === 8);
+$r = call((new Packet(12016))->wInt(2201));
+file_put_contents(sys_get_temp_dir() . '/pvtk_rincian.bin', $r->encode());
+check('rincian barang', $r->byte() === 0 && $r->byte() === 1);
 check('ambil quest 22', $q(14502, 41, 22)->byte() === 0);
 $r = $menang(32, 1);
 file_put_contents(sys_get_temp_dir() . '/pvtk_petnaik.bin', $r->encode());
@@ -276,7 +318,7 @@ foreach ([[14, 6, 30, 0, 0], [15, 30, 30, 7, 4], [16, 30, 31, 0, 0], [17, 31, 32
     check("Timur: selesai quest $id", $q(14503, $to, $id)->byte() === 0);
 }
 foreach ([[26, 30, 50, []], [27, 50, 50, [[40, 5]]], [28, 50, 51, [[41, 5]]], [29, 51, 51, [[42, 5], [43, 5]]], [30, 51, 51, [[44, 1]]],
-    [31, 51, 50, [[45, 5], [46, 5], [47, 1]]], [32, 50, 50, [[48, 5]]], [33, 50, 50, [[49, 3]]]] as [$id, $from, $to, $hunts]) {
+    [31, 51, 50, [[45, 5], [46, 5], [47, 1]]], [32, 50, 50, [[48, 5]]], [33, 50, 50, [[49, 3]]], [34, 50, 50, [[50, 7]]]] as [$id, $from, $to, $hunts]) {
     check("Timur: ambil quest $id", $q(14502, $from, $id)->byte() === 0);
     if ($id === 26) {
         check('Timur: rute ke Shenjian Guangchang', $rute(26) === [1, 4]);
@@ -290,6 +332,7 @@ foreach ([[26, 30, 50, []], [27, 50, 50, [[40, 5]]], [28, 50, 51, [[41, 5]]], [2
     check("Timur: selesai quest $id", $q(14503, $to, $id)->byte() === 0);
 }
 check('Timur: dapat telur', $telur() >= 30);
+check('Timur: dapat serigala putih', (int)$dbh->query("SELECT COUNT(*) FROM items WHERE item_id=31000 AND actor_id=$actor")->fetchColumn() === 1);
 check('Timur: pulang dua portal', $lompat(3)->byte() === 0 && $lompat(1)->byte() === 0);
 $actor = $barat;
 call((new Packet(2))->wInt($actor));

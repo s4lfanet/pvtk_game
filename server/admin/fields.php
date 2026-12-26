@@ -37,10 +37,18 @@ function fields(string $kind): array
             ['Efek saat dipakai', 'select', [49 => 'Memulihkan HP', 51 => 'Memulihkan MP', Items::PET_EGG => 'Menetaskan pet']],
             ['Nilai efek', 'int', 1, 30000, 'Jumlah HP/MP. Untuk telur: nomor jenis pet (1 = elang).'],
             ['Kualitas', 'select', ['Biasa', 'Bagus', 'Langka', 'Epik', 'Legenda']], ['Tumpukan maksimum', 'int', 1, 99],
-            ['Dijual di toko', 'select', ['Tidak', 'Ya']]],
+            ['Dijual pedagang ramuan', 'select', ['Tidak', 'Ya']]],
+        'equip' => [
+            ['Nama', 'text', 40], ['Jenis', 'select', Gear::TYPES], ['Level minimum', 'int', 1, 100], ['Kualitas', 'select', ['Biasa', 'Bagus', 'Langka', 'Epik', 'Legenda']],
+            ['Kelas', 'select', Gear::CLASSES], ['Harga (silver)', 'int', 0, 1000000], ['Dijual di desa', 'select', ['Tidak', 'Ya']],
+            ['Serangan minimum', 'int', 0, 30000, 'Hanya untuk senjata.'], ['Serangan maksimum', 'int', 0, 30000],
+            ['Tahan tebas', 'int', 0, 30000], ['Tahan tusuk', 'int', 0, 30000], ['Tahan sihir', 'int', 0, 30000],
+            ['Bonus 1', 'select', Gear::POWERS], ['Nilai bonus 1', 'int', 0, 30000], ['Bonus 2', 'select', Gear::POWERS], ['Nilai bonus 2', 'int', 0, 30000],
+            ['Nomor gambar', 'int', 0, 30000, '0 = tidak mengubah penampilan. Contek dari perlengkapan lain yang sejenis.'], ['Nomor ikon', 'int', 0, 255]],
         'monster' => [
             ['Nama', 'text', 40], ['Penampilan', 'select', $sprites], ['Level', 'int', 1, 100], ['HP', 'int', 1, 1000000],
-            ['Serangan minimum', 'int', 1, 30000], ['Serangan maksimum', 'int', 1, 30000], ['EXP', 'int', 0, 1000000], ['Silver', 'int', 0, 1000000]],
+            ['Serangan minimum', 'int', 1, 30000], ['Serangan maksimum', 'int', 1, 30000], ['EXP', 'int', 0, 1000000], ['Silver', 'int', 0, 1000000],
+            ['Barang jatuhan', 'select', [0 => 'Tidak ada', -1 => 'Perlengkapan acak sesuai kelas pemain'] + names(Data::$goods)], ['Peluang jatuh %', 'int', 0, 100]],
         'group' => [
             ['Monster', 'select', $monsters], ['Jumlah sekaligus', 'int', 1, 5],
             ['Pembantu pemain', 'select', [0 => 'Tidak ada'] + array_map(static fn($f) => "$f[0] (Lv $f[2])", Monsters::FIGHTERS)]],
@@ -51,7 +59,8 @@ function fields(string $kind): array
             ['Kalimat tawaran', 'long', 400, '{1} diganti nama pemain.'], ['Kalimat selesai', 'long', 400], ['EXP', 'int', 0, 1000000], ['Silver', 'int', 0, 30000],
             ['Buruan', 'hunts', $monsters], ['Hadiah barang', 'select', [0 => 'Tidak ada'] + names(Data::$item)],
             ['Terbuka setelah quest', 'select', [0 => 'Langsung terbuka'] + names(Data::$quest)],
-            ['Faksi', 'select', ['Semua', 'Barat (Warrior, Mage)', 'Timur (Swordsman, Taoist)']]],
+            ['Faksi', 'select', ['Semua', 'Barat (Warrior, Mage)', 'Timur (Swordsman, Taoist)']],
+            ['Hadiah perlengkapan', 'gears', names(Data::$equip)]],
         'skill' => [
             ['Nama', 'text', 40], ['Keterangan', 'text', 120], ['Level karakter minimum', 'int', 1, 100], ['Efek', 'select', $skills],
             ['Nilai di level 1', 'int', 1, 3000], ['Tambahan tiap level', 'int', 0, 3000], ['Serangan', 'attack'],
@@ -78,7 +87,8 @@ const ANIMATIONS = [1307 => 'Petir', 1329 => 'Tebasan putar', 1332 => 'Penyembuh
     1342 => 'Naga pedang', 1354 => 'Dinding api', 1382 => 'Peluru sihir'];
 /** Jenis data: judul, penjelasan, rentang ID untuk entri baru (null = tidak bisa ditambah). */
 const PAGES = [
-    'item' => ['Barang', 'Ramuan dan telur pet. Senjata dan baju belum didukung server.', [1000, 1999]],
+    'item' => ['Barang', 'Ramuan dan telur pet.', [1000, 1999]],
+    'equip' => ['Perlengkapan', 'Senjata, baju, cincin, dan tunggangan.', [46000, 46999]],
     'monster' => ['Monster', 'Kekuatan dan hadiah tiap monster. Supaya muncul, buat kelompoknya lalu taruh di peta atau dungeon.', [200, 899]],
     'group' => ['Kelompok', 'Berapa monster dalam satu pertarungan, dan siapa yang membantu pemain.', [200, 899]],
     'spawn' => ['Peta', 'Letak monster di tiap peta.', null],
@@ -125,6 +135,8 @@ function parseForm(string $kind, array $old, array $post): array
                 $name = preg_replace('/^.*\p{Han}\s*/u', '', Data::$monster[$id][0]);   // tanpa huruf Cina, sama seperti teks quest
                 return [$id, $name !== '' ? $name : Data::$monster[$id][0], $int('Jumlah buruan', $r[1] ?? '', 1, 99)];
             }, array_slice(array_values($rows($v)), 0, 3)),
+            'gears' => array_values(array_unique(array_map(static fn($g) => $pick($label, $g, $f[2]),
+                array_filter(is_array($v) ? array_slice($v, 0, 5) : [], static fn($g) => $g !== '')))),
             'attack' => ($v[0] ?? '') === '' ? null : [$pick('Jenis serangan', $v[0], ATTACKS), $pick('Sasaran', $v[1] ?? '', TARGETS),
                 $int('Biaya MP', $v[2] ?? '', 0, 1000), $pick('Animasi', $v[3] ?? '', ANIMATIONS)],
             'spawns' => array_map(static fn($r) => [$pick($label, $r[0], $f[2]), $int('Posisi X', $r[1] ?? '', 0, 27), $int('Posisi Y', $r[2] ?? '', 0, 34)],

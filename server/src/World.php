@@ -317,7 +317,7 @@ final class World
     public static function enter(Packet $out, array $a, Items $items, Quests $quests, Skills $skills): void
     {
         $out->wInt((int)$a['map'])->wByte((int)$a['gx'])->wByte((int)$a['gy'])->wInt(2 | 4 | 8 | 16 | 32 | 256);
-        self::player($out, $a, $skills->points((int)$a['id'], (int)$a['level']), $items->pets);
+        self::player($out, $a, $skills->points((int)$a['id'], (int)$a['level']), $items);
 
         $quests->writeState($out, (int)$a['id']);        // blok 4 dan 8
         $items->writeBag($out, (int)$a['id']);
@@ -334,8 +334,10 @@ final class World
     }
 
     /** Blok detail pemain; HP/MP selalu penuh. */
-    public static function player(Packet $out, array $a, int $skillPoints, Pets $pets): void
+    public static function player(Packet $out, array $a, int $skillPoints, Items $items): void
     {
+        $gear = $items->gear->bonus((int)$a['id']);
+        $pets = $items->pets;
         // --- Player.fromBytes ---
         $out->wInt((int)$a['id'])->wStr($a['name'])->wStr('')->wStr('')
             ->wByte((int)$a['sex'])->wByte((int)$a['race'])->wByte((int)$a['job'])
@@ -344,7 +346,7 @@ final class World
             ->wInt(0)->wInt(0)->wByte(0)                                 // setting, status, mode
             ->wInt(-1)                                                   // tanpa negara
             ->wInt((int)$a['exp'])->wInt(Stats::expMax((int)$a['level']))
-            ->wInt(Stats::hpMax($a))->wInt(Stats::mpMax($a))
+            ->wInt(Stats::hpMax($a, $gear))->wInt(Stats::mpMax($a, $gear))
             ->wShort(Stats::points($a))->wInt($skillPoints);             // poin atribut, poin skill
         foreach (Stats::attributes($a) as $value) {
             $out->wShort($value);                                        // str con agi int wis
