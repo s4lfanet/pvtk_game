@@ -1,7 +1,7 @@
 import type { Column, Images, Kind, Row, World } from './api'
 
 export type Picture = { key?: string; grade?: number; letter: string }
-export type Entry = { id: number; name: string; note: string; pic: Picture; tag: string; text: string }
+export type Entry = { id: number; name: string; note: string; pic: Picture; tag: string; text: string; level: number; grade?: number; job?: string; stats: [string, string][] }
 
 export const GRADES = ['Biasa', 'Bagus', 'Langka', 'Epik', 'Legenda']
 export const JOBS = ['', 'Swordsman', 'Taoist', 'Warrior', 'Mage']
@@ -53,7 +53,7 @@ function about(w: World, kind: Kind, r: Row): [string, string] {
   const L = (i: number) => label(c[i], r[i])
   switch (kind) {
     case 'item': return [`${r[1].replace(/([^.!?])$/, '$1.')}${r[8] ? ` Harga ${nf(r[3])} silver.` : ' Tidak dijual.'}`, r[8] ? 'Dijual' : 'Tidak dijual']
-    case 'equip': return [`${L(1)}, Lv ${r[2]}, ${L(4)}`, L(1)]
+    case 'equip': return [`${L(1)}${r[6] ? `, ${nf(r[5])} silver` : ', tidak dijual'}`, r[1] >= 13 ? 'Senjata' : L(1)]
     case 'monster': return [`Lv ${r[2]}, HP ${nf(r[3])}, serangan ${r[4]}-${r[5]}`, r[2] < 10 ? 'Lv 1-9' : r[2] < 20 ? 'Lv 10-19' : r[2] < 30 ? 'Lv 20-29' : r[2] < 40 ? 'Lv 30-39' : 'Lv 40+']
     case 'group': return [r[2] ? `Dibantu ${L(2)}` : 'Tanpa pembantu', `${r[1]} monster`]
     case 'spawn': return [`${r.length} kelompok monster`, '']
@@ -65,10 +65,27 @@ function about(w: World, kind: Kind, r: Row): [string, string] {
     case 'petskill': return [`${r[1]} Mulai Lv ${r[2]}.`, L(7)]
   }
 }
+/** Angka penting tiap jenis data, ditampilkan sebagai label-nilai di daftar. */
+function stats(w: World, kind: Kind, r: Row): [string, string][] {
+  const some = (l: [string, unknown][]) => l.filter(([, v]) => v !== 0 && v !== '' && v !== undefined).map(([k, v]) => [k, typeof v === 'number' ? nf(v) : String(v)] as [string, string])
+  const c = w.halaman.find(p => p.jenis === kind)!.kolom
+  switch (kind) {
+    case 'equip': return some([['Serang', r[8] ? `${r[7]}-${r[8]}` : ''], ['Tahan', r[9] + r[10] + r[11] ? `${r[9]}/${r[10]}/${r[11]}` : ''],
+      ...[[r[12], r[13]], [r[14], r[15]]].filter(b => b[0]).map(b => [label(c[12], b[0]), `+${b[1]}`] as [string, string])])
+    case 'item': return some([['Harga', r[8] ? r[3] : 0], ['Tumpuk', r[7] > 1 ? r[7] : 0]])
+    case 'monster': return some([['HP', r[3]], ['Serang', `${r[4]}-${r[5]}`], ['EXP', r[6]], ['Silver', r[7]]])
+    case 'pet': return some([['STR', r[6]], ['CON', r[7]], ['AGI', r[8]], ['INT', r[9]], ['WIS', r[10]]])
+    default: return []
+  }
+}
+const LEVEL_AT: Partial<Record<Kind, number>> = { equip: 2, monster: 2, quest: 13, skill: 2, petskill: 2, dungeon: 1 }
 export function entries(w: World, kind: Kind): Entry[] {
   return [...w.data[kind]].map(([id, r]) => {
     const name = title(w, kind, id, r), [note, tag] = about(w, kind, r)
-    return { id, name, note, tag, pic: picture(w, kind, id, r), text: `${id} ${name} ${note}`.toLowerCase() }
+    const pic = picture(w, kind, id, r), at = LEVEL_AT[kind]
+    const job = kind === 'equip' ? label(w.halaman.find(p => p.jenis === kind)!.kolom[4], r[4]) : kind === 'skill' ? JOBS[r[7]] : undefined
+    return { id, name, note, tag, pic, job, level: at === undefined ? 0 : +r[at], grade: pic.grade ?? (kind === 'pet' ? +r[3] : undefined),
+      stats: stats(w, kind, r), text: `${id} ${name} ${note}`.toLowerCase() }
   })
 }
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { api, type Option, type Page, type Row } from './api'
 import { Field, Picker, Tile, useStore } from './ui'
-import { entries, goodsName, goodsPic, JOBS, nf, optionPic, type Entry } from './world'
+import { entries, goodsName, goodsPic, GRADES, JOBS, nf, optionPic } from './world'
 
 /** Buruan dan hadiah quest, atau isi dungeon, sebagai deretan gambar kecil. */
 function Extras({ page, row }: { page: Page; row: Row }) {
@@ -23,32 +23,87 @@ function Extras({ page, row }: { page: Page; row: Row }) {
   return null
 }
 
+const stored = (k: string) => { try { return sessionStorage.getItem(k) ?? '' } catch { return '' } }
+
+/** Daftar data: kategori sebagai tombol, lalu saring kelas, urutan, dan tampilan kisi. */
 export function List({ page }: { page: Page }) {
   const { world, images } = useStore()
   const kind = page.jenis
   const all = useMemo(() => entries(world, kind), [world, kind])
   const key = `saring-${kind}`
-  const [q, setQ] = useState(() => sessionStorage.getItem(key) ?? ''), [tag, setTag] = useState(() => sessionStorage.getItem(key + '-t') ?? ''), [limit, setLimit] = useState(60)
-  useEffect(() => { sessionStorage.setItem(key, q); sessionStorage.setItem(key + '-t', tag); setLimit(60) }, [q, tag, key])
-  const tags = useMemo(() => [...new Set(all.map(e => e.tag))].filter(Boolean), [all])
-  const found = all.filter((e: Entry) => (!tag || !tags.includes(tag) || e.tag === tag) && e.text.includes(q.trim().toLowerCase()))
+  const [f, setF] = useState(() => { const d = { q: '', tag: '', job: '', sort: 'id', view: 'daftar' }; try { return { ...d, ...JSON.parse(stored(key) || '{}') } } catch { return d } })
+  const [limit, setLimit] = useState(60)
+  const set = (v: Partial<typeof f>) => { setF({ ...f, ...v }); setLimit(60) }
+  useEffect(() => { try { sessionStorage.setItem(key, JSON.stringify(f)) } catch { /* mode privat */ } }, [f, key])
+  const tags = useMemo(() => {
+    const n = new Map<string, number>()
+    all.forEach(e => e.tag && n.set(e.tag, (n.get(e.tag) ?? 0) + 1))
+    return [...n]
+  }, [all])
+  const jobs = useMemo(() => [...new Set(all.map(e => e.job))].filter(Boolean) as string[], [all])
+  const tag = tags.some(t => t[0] === f.tag) ? f.tag : '', job = jobs.includes(f.job) ? f.job : ''
+  const leveled = all.some(e => e.level > 0)
+  const found = useMemo(() => {
+    const q = f.q.trim().toLowerCase()
+    const list = all.filter(e => (!tag || e.tag === tag) && (!job || e.job === job) && e.text.includes(q))
+    if (f.sort === 'nama') list.sort((a, b) => a.name.localeCompare(b.name))
+    if (f.sort === 'level') list.sort((a, b) => a.level - b.level || a.id - b.id)
+    if (f.sort === 'baru') list.sort((a, b) => +world.diubah[kind].has(b.id) - +world.diubah[kind].has(a.id) || b.id - a.id)
+    return list
+  }, [all, f.q, f.sort, tag, job, world, kind])
+  const grid = f.view === 'kisi'
   return (
     <>
-      <div className="head"><h1>{page.judul}</h1>{page.tambah && <a className="button" href={`#/${kind}/baru`}>Tambah</a>}</div>
+      <div className="head"><h1>{page.judul} <span className="count">{all.length}</span></h1>{page.tambah && <a className="button" href={`#/${kind}/baru`}>Tambah</a>}</div>
       <p className="dim">{page.tentang}</p>
       {!Object.keys(images).length && <p className="notice">Gambar dari APK belum dipasang. <a href="#/setelan">Pasang di Pengaturan</a></p>}
-      {all.length > 8 && <div className="filters"><input type="search" placeholder="Cari nama atau nomor" aria-label={`Cari ${page.judul}`} value={q} onChange={e => setQ(e.target.value)} />
-        {tags.length > 1 && <select aria-label="Saring" value={tags.includes(tag) ? tag : ''} onChange={e => setTag(e.target.value)}><option value="">Semua</option>{tags.map(t => <option key={t}>{t}</option>)}</select>}</div>}
+      {tags.length > 1 && <div className="chips" role="group" aria-label="Kategori">
+        <button aria-pressed={!tag} onClick={() => set({ tag: '' })}>Semua <i>{all.length}</i></button>
+        {tags.map(([t, n]) => <button key={t} aria-pressed={t === tag} onClick={() => set({ tag: t })}>{t} <i>{n}</i></button>)}</div>}
+      <div className="tools">
+        <input type="search" placeholder="Cari nama atau nomor" aria-label={`Cari ${page.judul}`} value={f.q} onChange={e => set({ q: e.target.value })} />
+        {jobs.length > 1 && <select aria-label="Kelas" value={job} onChange={e => set({ job: e.target.value })}><option value="">Semua kelas</option>{jobs.map(j => <option key={j}>{j}</option>)}</select>}
+        <select aria-label="Urutkan" value={f.sort} onChange={e => set({ sort: e.target.value })}>
+          <option value="id">Urut nomor</option><option value="nama">Urut nama</option>{leveled && <option value="level">Urut level</option>}<option value="baru">Yang diubah dulu</option></select>
+        <button className="second" aria-pressed={grid} onClick={() => set({ view: grid ? 'daftar' : 'kisi' })}>{grid ? 'Tampil daftar' : 'Tampil kisi'}</button>
+      </div>
       <p className="dim small" role="status">{found.length} dari {all.length}</p>
-      <ul className="list">
+      <ul className={grid ? 'list cells' : 'list'}>
         {found.slice(0, limit).map(e => (
-          <li key={e.id}><a href={`#/${kind}/${e.id}`}><Tile pic={e.pic} size={56} />
-            <span className="what"><strong>{e.name}</strong><span className="dim">{e.note}</span><Extras page={page} row={world.data[kind].get(e.id)!} /></span>
-            <span className="id">{world.diubah[kind].has(e.id) && <em>diubah</em>}{e.id}</span></a></li>))}
+          <li key={e.id}><a href={`#/${kind}/${e.id}`} className={e.grade !== undefined ? `q${e.grade}` : undefined}>
+            <Tile pic={e.pic} size={grid ? 64 : 56} />
+            <span className="what">
+              <span className="name"><strong>{e.name}</strong>{e.level > 0 && <span className="lv">Lv {e.level}</span>}</span>
+              {!grid && <><span className="dim">{[e.job, e.note].filter(Boolean).join(', ')}</span>
+                {e.stats.length > 0 && <span className="stats">{e.stats.map(([k, v]) => <span key={k}><small>{k}</small> {v}</span>)}</span>}
+                <Extras page={page} row={world.data[kind].get(e.id)!} /></>}
+              <span className="id">{e.grade !== undefined && !grid && <span className="grade">{GRADES[e.grade]}</span>}<span>#{e.id}</span>{world.diubah[kind].has(e.id) && <em>diubah</em>}</span>
+            </span></a></li>))}
       </ul>
       {!found.length && <p>Tidak ada yang cocok. Ubah kata pencarian atau pilih “Semua”.</p>}
       {found.length > limit && <button className="second" onClick={() => setLimit(limit + 100)}>Tampilkan lagi ({found.length - limit})</button>}
     </>
+  )
+}
+
+/** Ganti password panel; perangkat lain otomatis keluar. */
+function PasswordForm() {
+  const { fail, say } = useStore()
+  const empty = { lama: '', baru: '', ulang: '' }
+  const [v, setV] = useState(empty), [busy, setBusy] = useState(false)
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (v.baru !== v.ulang) return say('Ulangan password baru tidak sama.', false)
+    setBusy(true)
+    try { say((await api('password', 'POST', { lama: v.lama, baru: v.baru })).pesan); setV(empty) } catch (x) { fail(x) }
+    setBusy(false)
+  }
+  const box = (label: string, k: keyof typeof empty, auto: string, hint?: string) =>
+    <Field label={label} hint={hint}><input type="password" autoComplete={auto} required minLength={k === 'lama' ? 1 : 8} maxLength={72} value={v[k]} onChange={e => setV({ ...v, [k]: e.target.value })} /></Field>
+  return (
+    <form className="form card" onSubmit={submit}><h2 className="wide">Ganti password admin</h2>
+      {box('Password lama', 'lama', 'current-password')}{box('Password baru', 'baru', 'new-password', 'Minimal 8 karakter.')}{box('Ulangi password baru', 'ulang', 'new-password')}
+      <div className="actions wide"><button disabled={busy}>{busy ? 'Menyimpan...' : 'Ganti password'}</button></div></form>
   )
 }
 
@@ -124,6 +179,7 @@ export function Settings({ onLogout }: { onLogout: () => void }) {
         <Field label="Pendaftaran akun dari dalam game"><select value={s.register} onChange={e => setS({ ...s, register: e.target.value })}><option value="">Ikuti setelan server</option><option value="0">Ditutup</option><option value="1">Dibuka</option></select></Field>
         <Field label="Pengumuman saat membuka game" wide><textarea rows={4} maxLength={500} value={s.notice} onChange={e => setS({ ...s, notice: e.target.value })} /></Field>
         <div className="actions wide"><button>Simpan</button></div></form>
+      <PasswordForm />
       <button className="second" onClick={onLogout}>Keluar dari panel</button>
     </>
   )

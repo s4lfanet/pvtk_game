@@ -59,9 +59,10 @@ Perubahan harus berlaku lewat update itu saja, tanpa langkah manual tambahan di 
 - Jangan minta data akun pemain atau berkas internal perusahaan dari pihak lain.
 
 ## Status verifikasi
-Uji otomatis lolos di 1.3.4. **Belum dikonfirmasi di HP** untuk CP, jalan otomatis ke NPC penerima (10527), dan quest 222-247 (1.3.0). Ikon pet dan teks Inggris 1.2.0 sudah dikonfirmasi.
+Uji otomatis lolos di 1.4.0. **Belum dikonfirmasi di HP** untuk CP, jalan otomatis ke NPC penerima (10527), dan quest 222-247 (1.3.0). Ikon pet dan teks Inggris 1.2.0 sudah dikonfirmasi.
 CP, quest 222-247 (isi celah Lv 10-14 dan antar dungeon) dan semua angkanya buatan sendiri. APK China tidak berisi database item/quest (data game ada di server), jadi tidak ada yang bisa disalin dari sana.
 1.3.1: karakter Timur (Swordsman, Taoist) mulai di Shushan (map 3, quest 14 dari Elder); Barat (Warrior, Mage) tetap di desa (quest 1). Dasar: panduan lama menyebut desa pemula kedua faksi berbeda; pembagian desa mana milik siapa adalah kesimpulan dari teks asli, belum pasti.
 1.3.2: audit NPC pembantu. Quest 9 (5 Little Imp) tanpa pembantu (teks asli: tidak bisa membantu); grup quest 164 (Timur) dibantu Ziyan, bukan Jenny. Pembantu menempel pada kelompok monster, bukan pada quest.
 1.3.3 (menggantikan catatan 1.3.2): pembantu hanya untuk quest 10, 22, 25 (Barat) dan 15, 19 (Timur), hanya di bawah level 10, sampai quest diserahkan (`HELPED_QUESTS` di `quests.rs`). Pemilik mengonfirmasi di HP bahwa pembantu memang tampil di battle.
 1.3.4: tutorial perlengkapan dan skill (buatan sendiri): quest 2/14 memberi senjata kelas (karakter baru tidak lagi otomatis memegang senjata), quest 3/15 wajib memakainya (CONDITION_EQUIP_ITEM = 8), quest 13/16 wajib punya 1 skill (diperiksa server). Catatan: ulasan Tencent atas World OL asli menyebut tidak ada panduan skill/pakai perlengkapan; ini permintaan pemilik.
+1.4.0: +37 tunggangan (gambar sudah ada di APK; nama & angka buatan sendiri kecuali "Mysterious Mount", "Fierce Tiger Mount", "Adorable Sheep Mount" dari kamus), +28 perlengkapan dari `assets/dict_en.txt` APK (angka diturunkan dari barang sejenis), +16 jenis pet & telur (buatan sendiri). Tampilan di game belum dicoba di HP. Sesi admin disimpan di tabel `admin_sessions` (30 hari), password panel bisa diganti dari Pengaturan.

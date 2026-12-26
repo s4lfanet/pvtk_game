@@ -18,6 +18,7 @@ pub fn open(path: &str) -> Result<Connection> {
             id INTEGER PRIMARY KEY, actor_id INTEGER, slot INTEGER, species INTEGER, name TEXT, level INTEGER DEFAULT 1, exp INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS game_data(kind TEXT, id INTEGER, json TEXT, PRIMARY KEY(kind, id));
         CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
+        CREATE TABLE IF NOT EXISTS admin_sessions(token TEXT PRIMARY KEY, csrf TEXT, until INTEGER);
         CREATE TABLE IF NOT EXISTS mails(
             id INTEGER PRIMARY KEY, actor_id INTEGER, kind INTEGER, sender INTEGER, name TEXT, title TEXT, body TEXT, sent_at TEXT,
             read INTEGER DEFAULT 0, silver INTEGER DEFAULT 0, ask INTEGER DEFAULT 0, items TEXT DEFAULT '[]');

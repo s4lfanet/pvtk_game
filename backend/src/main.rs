@@ -67,6 +67,8 @@ fn main() -> Result<()> {
             }
             let password = game::random_hex(8);
             db::set(&db, "admin_hash", &game::hash(&password)?)?;
+            db::run(&db, "DELETE FROM admin_sessions", [])?;
+            db::set(&db, "admin_fails", "0,0")?;
             println!("Password panel admin: {password}\nSimpan sekarang, tidak ditampilkan lagi.");
             Ok(())
         }

@@ -122,4 +122,13 @@ check('beri barang: pemain online mendapat surat', str_contains(web("pemain/$id/
     && !in_array([1000, 5], web("pemain/$id")['barang'], true));
 check('barang milik pemain tidak bisa dihapus', str_contains(web('data/item/1000', 'DELETE')['salah'], 'masih dimiliki'));
 check('atur ulang poin', web("pemain/$id/reset", 'POST', [])['status'] === 200 && count(web('pemain')['pemain']) >= 1);
+check('ganti password: yang lama salah ditolak tanpa keluar', web('password', 'POST', ['lama' => 'x', 'baru' => 'rahasia-baru-1'])['status'] === 422 && web('semua')['status'] === 200);
+check('ganti password: terlalu pendek ditolak', web('password', 'POST', ['lama' => $argv[1], 'baru' => 'pendek'])['status'] === 422);
+$other = $cookie;
+check('login kedua', web('masuk', 'POST', ['password' => $argv[1]])['status'] === 200);
+check('ganti password', web('password', 'POST', ['lama' => $argv[1], 'baru' => 'rahasia-baru-1'])['status'] === 200 && web('semua')['status'] === 200);
+[$mine, $cookie] = [$cookie, $other];
+check('perangkat lain dikeluarkan', web('semua')['status'] === 401);
+$cookie = $mine;
+check('kembalikan password', web('password', 'POST', ['lama' => 'rahasia-baru-1', 'baru' => $argv[1]])['status'] === 200);
 check('keluar', web('keluar', 'POST')['status'] === 200 && web('semua')['status'] === 401);

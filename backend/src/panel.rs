@@ -11,10 +11,13 @@ use tokio::io::{AsyncRead, AsyncWrite};
 
 static WEB: Dir = include_dir!("$CARGO_MANIFEST_DIR/../server/admin/web");
 static FORMS: LazyLock<Value> = LazyLock::new(|| serde_json::from_str(include_str!("../data/formulir.json")).expect("formulir.json rusak"));
-const LOGIN_TIME: i64 = 28_800;
+/// Lama login admin; diperpanjang otomatis selama panel masih dipakai.
+const LOGIN_TIME: i64 = 30 * 86_400;
+const GUEST_TIME: i64 = 3_600;
 const MAX_PICTURES: usize = 12_000_000;
 
-pub struct Session { csrf: String, admin_since: i64, made: i64 }
+/// Sesi sebelum login, hanya untuk token CSRF. Sesi admin disimpan di database, jadi tahan restart.
+pub struct Session { csrf: String, made: i64 }
 pub type Sessions = HashMap<String, Session>;
 
 /// Jawaban yang sudah jadi, atau penolakan dengan kalimat untuk admin.
@@ -86,22 +89,35 @@ fn page(path: &str, zip: bool) -> Response {
 fn call(app: &App, method: &Method, path: &str, headers: &HeaderMap, body: &Bytes, secure: bool, zip: bool) -> Response {
     let token = headers.get_all(header::COOKIE).iter().filter_map(|v| v.to_str().ok()).flat_map(|v| v.split(';'))
         .find_map(|c| c.trim().strip_prefix("pvtk_admin=")).unwrap_or("").to_owned();
-    let (token, csrf, admin, fresh) = {
-        let mut all = app.sessions.lock();
-        match all.get(&token) {
-            Some(s) => (token, s.csrf.clone(), s.admin_since > game::now() - LOGIN_TIME, false),
-            None => {
-                all.retain(|_, s| s.made > game::now() - LOGIN_TIME && (s.admin_since > 0 || s.made > game::now() - 900));
-                let (token, csrf) = (game::random_hex(16), game::random_hex(16));
-                if path == "sesi" && all.len() < 5000 {
-                    all.insert(token.clone(), Session { csrf: csrf.clone(), admin_since: 0, made: game::now() });
+    let saved = {
+        let g = app.game.lock();
+        db::one(&g.db, "SELECT csrf, until FROM admin_sessions WHERE token=? AND until>?", (&token, game::now()), |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))).unwrap_or_default()
+    };
+    let admin = saved.is_some();
+    let (token, csrf, fresh) = match saved {
+        Some((csrf, until)) => {
+            if until < game::now() + LOGIN_TIME - 86_400 {
+                let _ = db::run(&app.game.lock().db, "UPDATE admin_sessions SET until=? WHERE token=?", (game::now() + LOGIN_TIME, &token));
+            }
+            (token, csrf, path == "sesi") // cookie ikut diperpanjang
+        }
+        None => {
+            let mut all = app.sessions.lock();
+            match all.get(&token) {
+                Some(s) => (token, s.csrf.clone(), false),
+                None => {
+                    all.retain(|_, s| s.made > game::now() - GUEST_TIME);
+                    let (token, csrf) = (game::random_hex(16), game::random_hex(16));
+                    if path == "sesi" && all.len() < 5000 {
+                        all.insert(token.clone(), Session { csrf: csrf.clone(), made: game::now() });
+                    }
+                    (token, csrf, path == "sesi")
                 }
-                (token, csrf, false, path == "sesi")
             }
         }
     };
-    let cookie = |token: &str| (header::SET_COOKIE, format!("pvtk_admin={token}; Path=/; HttpOnly; SameSite=Strict{}", if secure { "; Secure" } else { "" }));
-    let mut extra = if fresh { vec![cookie(&token)] } else { vec![] };
+    let cookie = |token: &str, age: i64| (header::SET_COOKIE, format!("pvtk_admin={token}; Path=/; Max-Age={age}; HttpOnly; SameSite=Strict{}", if secure { "; Secure" } else { "" }));
+    let mut extra = if fresh { vec![cookie(&token, if admin { LOGIN_TIME } else { GUEST_TIME })] } else { vec![] };
     let result = (|| -> Answer {
         if method != Method::GET && headers.get("x-csrf").map(|v| v.as_bytes()) != Some(csrf.as_bytes()) {
             return status(419, "Sesi berakhir, muat ulang halaman lalu coba lagi.");
@@ -115,19 +131,25 @@ fn call(app: &App, method: &Method, path: &str, headers: &HeaderMap, body: &Byte
         };
         if path == "masuk" && method == Method::POST {
             login(app, &text(&input, "password"))?;
-            let new = game::random_hex(16);
-            let mut all = app.sessions.lock();
-            all.remove(&token);
-            all.insert(new.clone(), Session { csrf: csrf.clone(), admin_since: game::now(), made: game::now() });
-            extra = vec![cookie(&new)];
+            let new = game::random_hex(32);
+            app.sessions.lock().remove(&token);
+            let g = app.game.lock();
+            db::run(&g.db, "DELETE FROM admin_sessions WHERE until<=?", [game::now()])?;
+            db::run(&g.db, "INSERT INTO admin_sessions(token,csrf,until) VALUES(?,?,?)", (&new, &csrf, game::now() + LOGIN_TIME))?;
+            extra = vec![cookie(&new, LOGIN_TIME)];
             return Ok(done("Selamat datang."));
         }
         if !admin {
             return status(401, "Silakan masuk dulu.");
         }
         if path == "keluar" && method == Method::POST {
-            app.sessions.lock().remove(&token);
+            db::run(&app.game.lock().db, "DELETE FROM admin_sessions WHERE token=?", [&token])?;
+            extra = vec![cookie("", 0)];
             return Ok(done("Sudah keluar."));
+        }
+        if path == "password" && method == Method::POST {
+            change_password(app, &token, &text(&input, "lama"), &text(&input, "baru"))?;
+            return Ok(done("Password diganti. Perangkat lain sudah dikeluarkan."));
         }
         route(app, method, path, &input, body)
     })();
@@ -160,6 +182,18 @@ fn login(app: &App, password: &str) -> Result<(), Refusal> {
         return status(401, "Password salah.");
     }
     db::set(&app.game.lock().db, "admin_fails", "0,0")?;
+    Ok(())
+}
+fn change_password(app: &App, token: &str, old: &str, new: &str) -> Result<(), Refusal> {
+    if new.chars().count() < 8 || new.len() > 72 {
+        return refuse("Password baru harus 8 sampai 72 karakter.");
+    }
+    // 422, bukan 401: salah ketik password lama tidak boleh mengeluarkan admin
+    login(app, old).map_err(|e| if e.0 == StatusCode::UNAUTHORIZED { Refusal(StatusCode::UNPROCESSABLE_ENTITY, "Password lama salah.".into()) } else { e })?;
+    let hash = game::hash(new)?;
+    let g = app.game.lock();
+    db::set(&g.db, "admin_hash", &hash)?;
+    db::run(&g.db, "DELETE FROM admin_sessions WHERE token<>?", [token])?;
     Ok(())
 }
 /// Buat akun atau ganti passwordnya. @return password baru

@@ -334,7 +334,7 @@ check('rincian barang', $r->byte() === 0 && $r->byte() === 1);
 $db->exec("UPDATE actors SET money=100000, level=20 WHERE id=$actor");
 $r = call((new Packet(12004))->wShort(4));
 file_put_contents(sys_get_temp_dir() . '/pvtk_toko_pet.bin', $r->encode());
-check('toko pet', $r->byte() === 0 && $r->byte() === 17);
+check('toko pet', $r->byte() === 0 && $r->byte() === 33);
 $beliPet = static fn(int $item, int $n = 1) => call((new Packet(12005))->wShort(4)->wInt($item)->wByte($n)->wByte(0))->byte();
 check('beli telur, tiket, batu', $beliPet(30205) === 0 && $beliPet(1011, 3) === 0 && $beliPet(40020, 3) === 0 && $beliPet(40004) === 0);
 $aktif = static fn() => $db->query("SELECT * FROM pets WHERE slot=1 AND actor_id=$GLOBALS[actor]")->fetch(PDO::FETCH_ASSOC);
