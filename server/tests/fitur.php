@@ -28,6 +28,9 @@ function player(string $u, bool $new = true): array
     ask($s, (new Packet(1))->wLong($r->long())->wInt($r->int()), 1);
     if ($new) {
         $c = ask($s, (new Packet(10002))->wByte(0)->wByte(1)->wByte(3)->wInt(1)->wInt(2)->wInt(3)->wStr("N$u")->wStr('dev'), 10002); $c->byte();
+        $d = new PDO('sqlite:' . getenv('PVTK_DB'), null, null, [PDO::ATTR_TIMEOUT => 5]);
+        check('pemain baru mendapat surat sambutan', (int)$d->query("SELECT COUNT(*) FROM mails WHERE title='Gift from admin' AND silver=500")->fetchColumn() === 1);
+        $d->exec('DELETE FROM mails'); // sebelum masuk dunia, supaya pemberitahuannya tidak ikut terkirim
     } else {
         $c = ask($s, new Packet(10001), 10001); $c->byte();
     }

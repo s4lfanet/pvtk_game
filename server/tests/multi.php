@@ -27,6 +27,7 @@ function player(string $u): array
     send($s, (new Packet(1))->wLong($r->long())->wInt($r->int())); recv($s, 1);
     send($s, (new Packet(10002))->wByte(0)->wByte(1)->wByte(3)->wInt(1)->wInt(2)->wInt(3)->wStr("N$u")->wStr('dev'));
     $c = recv($s, 10002); $c->byte(); $id = $c->int();
+    (new PDO('sqlite:' . getenv('PVTK_DB'), null, null, [PDO::ATTR_TIMEOUT => 5]))->exec('DELETE FROM mails');
     send($s, (new Packet(2))->wInt($id)); recv($s, 2);
     send($s, (new Packet(10503))->wShort(1)->wByte(0)->wInt(15360)->wByte(0)->wByte(0)); recv($s, 10503);
     return [$s, $id];

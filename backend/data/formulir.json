@@ -74,7 +74,8 @@
     {"nama":"Terbuka setelah quest","tipe":"select","pilihan":[[0,"Langsung terbuka"]],"dari":"quest","gambar":"quest","min":null,"maks":null,"petunjuk":null},
     {"nama":"Faksi","tipe":"select","pilihan":[[0,"Semua"],[1,"Barat (Warrior, Mage)"],[2,"Timur (Swordsman, Taoist)"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
     {"nama":"Hadiah perlengkapan","tipe":"gears","pilihan":[],"dari":"equip","gambar":"barang","min":null,"maks":5,"petunjuk":null},
-    {"nama":"Level minimum","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":1,"maks":60,"petunjuk":null}
+    {"nama":"Level minimum","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":1,"maks":60,"petunjuk":null},
+    {"nama":"Hadiah yang bisa dipilih","tipe":"gears","pilihan":[],"dari":"equip","gambar":"barang","min":null,"maks":4,"petunjuk":"Pemain memilih satu. Boleh dikosongkan."}
   ]},
   {"jenis":"skill","judul":"Skill","tentang":"Skill yang diajarkan guru di desa.","nomor_baru":[1000,1499],"kolom":[
     {"nama":"Nama","tipe":"text","pilihan":null,"dari":null,"gambar":null,"min":null,"maks":40,"petunjuk":null},

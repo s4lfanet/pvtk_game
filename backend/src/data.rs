@@ -20,7 +20,14 @@ static DEFAULTS: LazyLock<Rows> = LazyLock::new(|| {
             .map(|(k, l)| (k, l.as_array().expect("daftar").iter().map(|r| (r[0].as_i64().expect("nomor"), r[1].clone())).collect()))
             .collect()
     };
-    all.into_iter().map(|(k, l)| (k, l.into_iter().collect())).collect()
+    let mut rows: Rows = all.into_iter().map(|(k, l)| (k, l.into_iter().collect())).collect();
+    // quest tanpa hadiah pilihan boleh tidak menulis kolom terakhir
+    for row in rows.get_mut("quest").into_iter().flat_map(|t| t.values_mut()) {
+        if let Value::Array(r) = row && r.len() == 14 {
+            r.push(Value::Array(vec![]));
+        }
+    }
+    rows
 });
 pub fn defaults() -> &'static Rows {
     &DEFAULTS
@@ -45,7 +52,7 @@ pub struct Hunt { pub monster: i64, pub name: String, pub count: i64 }
 /// faction: 0 semua, 1 Barat, 2 Timur
 pub struct Quest {
     pub title: String, pub giver: i64, pub target: i64, pub summary: String, pub offer: String, pub done: String, pub exp: i64, pub silver: i64,
-    pub hunts: Vec<Hunt>, pub item: i64, pub prev: i64, pub faction: i64, pub gear: Vec<i64>, pub level: i64,
+    pub hunts: Vec<Hunt>, pub item: i64, pub prev: i64, pub faction: i64, pub gear: Vec<i64>, pub choices: Vec<i64>, pub level: i64,
 }
 pub struct Attack { pub kind: i64, pub area: i64, pub mp: i64, pub anime: i64, pub rounds: i64 }
 /// family: kelas untuk skill karakter, golongan untuk skill pet; nature: sifat pet yang boleh (0 = semua)
@@ -128,7 +135,7 @@ impl Data {
             let (Some(table), Ok(Value::Array(mut row))) = (rows.get_mut(&kind), serde_json::from_str(&json)) else { continue };
             for (i, value) in match kind.as_str() {
                 "monster" => vec![(8, Value::from(0)), (9, Value::from(0))],
-                "quest" => vec![(12, Value::Array(vec![])), (13, Value::from(1))],
+                "quest" => vec![(12, Value::Array(vec![])), (13, Value::from(1)), (14, Value::Array(vec![]))],
                 "petskill" => vec![(8, Value::from(0))],
                 _ => vec![],
             } {
@@ -173,7 +180,7 @@ impl Data {
             "quest" => {
                 let hunts = c.list(8)?.iter().map(|h| cells(h).and_then(|h| Ok(Hunt { monster: h.n(0)?, name: h.t(1)?, count: h.n(2)? }))).collect::<Result<_>>()?;
                 self.quest.insert(id, Quest { title: c.t(0)?, giver: c.n(1)?, target: c.n(2)?, summary: c.t(3)?, offer: c.t(4)?, done: c.t(5)?, exp: c.n(6)?, silver: c.n(7)?, hunts,
-                    item: c.n(9)?, prev: c.n(10)?, faction: c.n(11)?, gear: numbers(c.list(12)?)?, level: c.n(13)? });
+                    item: c.n(9)?, prev: c.n(10)?, faction: c.n(11)?, gear: numbers(c.list(12)?)?, level: c.n(13)?, choices: numbers(c.list(14)?)? });
             }
             "skill" => { self.skill.insert(id, skill(row)?); }
             "petskill" => { self.petskill.insert(id, skill(row)?); }
@@ -304,7 +311,7 @@ impl Data {
             if q.hunts.iter().any(|h| !self.monster.contains_key(&h.monster)) {
                 return no(format!("Quest {id} memburu monster yang tidak ada."));
             }
-            if q.gear.iter().chain([&q.item]).any(|g| *g != 0 && !self.goods.contains_key(g)) {
+            if q.gear.iter().chain([&q.item]).chain(&q.choices).any(|g| *g != 0 && !self.goods.contains_key(g)) {
                 return no(format!("Quest {id} memberi barang yang tidak ada."));
             }
             let homes = [self.npc[&q.giver].map, self.npc[&q.target].map];

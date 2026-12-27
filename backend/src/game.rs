@@ -133,7 +133,10 @@ impl Game {
             12001 => self.bag(p, &a, c),
             14501 => self.core().quest_offers(&a, p.short()?).map(Some),
             14502 => self.core().accept_quest(&a, p.short()?, p.short()?).map(Some),
-            14503 => self.core().submit_quest(&a, p.short()?, p.short()?).map(Some),
+            14503 => {
+                let (npc, id) = (p.short()?, p.short()?);
+                self.core().submit_quest(&a, npc, id, p.int().unwrap_or(-1)).map(Some)
+            }
             14504 => self.core().abandon_quest(&a, p.short()?).map(Some),
             10506 => self.jump_map(p, &a, c),
             10518 => {
@@ -875,6 +878,9 @@ impl Game {
         if a.east() { // Timur lahir di Shushan (Guest Hall); posisi awalnya sama dengan bawaan
             db::run(&self.db, "UPDATE actors SET map=? WHERE id=?", [world::HALL, a.id])?;
         }
+        // paket pemain baru lewat surat (isi buatan sendiri)
+        let body = "Welcome! Take these supplies for your journey.".into();
+        mail::deliver(&self.db, a.id, &mail::gift(body, 500, vec![(1, 20), (3, 10)]))?;
         let mut out = ok(10002);
         self.write_actor(&mut out, &a);
         Ok(out)

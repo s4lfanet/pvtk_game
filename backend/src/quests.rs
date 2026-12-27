@@ -94,13 +94,14 @@ impl Core<'_> {
         let mut b = Out::default();
         b.s(id).utf(&q.title).b(1).utf(&q.summary).utf(&q.offer).s(SHOW_GUIDE | if id == first_quest(a.east()) { GUIDE_MISSION } else { 0 }).s(map).b(q.target).s(map).b(x).b(y)
             .utf(&q.offer).utf(&q.summary).utf(&q.done).i(self.data.high_exp(q.exp, a.level)).s(0).s(q.silver);
-        let gifts = self.quest_gifts(id, q, a.job); // hadiah barang; tidak ada barang pilihan
-        b.b(gifts.len() as i64);
-        for id in gifts {
-            let g = &self.data.goods[&id];
-            b.s(id).b(1).utf(&g.name).b(g.icon).b(g.grade);
+        // hadiah tetap, lalu hadiah pilihan (tidak disaring menurut kelas, seperti aslinya)
+        for list in [self.quest_gifts(id, q, a.job), q.choices.clone()] {
+            b.b(list.len() as i64);
+            for id in list {
+                let g = &self.data.goods[&id];
+                b.s(id).b(1).utf(&g.name).b(g.icon).b(g.grade);
+            }
         }
-        b.b(0);
         // syarat terima: quest sebelumnya selesai, level cukup
         b.b((q.prev != 0) as i64 + (q.level > 1) as i64);
         if q.prev != 0 {
@@ -198,7 +199,8 @@ impl Core<'_> {
         self.write_signs(&mut out, a)?;
         Ok(out)
     }
-    pub fn submit_quest(self, a: &Actor, npc: i64, id: i64) -> Result<Out> {
+    /// `pick` = barang pilihan dari klien (-1 = tidak memilih).
+    pub fn submit_quest(self, a: &Actor, npc: i64, id: i64, pick: i64) -> Result<Out> {
         let progress = self.quest_state(a)?.get(&id).copied();
         let (Some(q), Some(_)) = (self.data.quest.get(&id), progress.filter(|s| !s.done && self.data.quest.get(&id).is_some_and(|q| q.target == npc && hunted(q, s.kills)))) else {
             return Ok(Out::refuse(14503, 1, "The quest is not finished"));
@@ -206,7 +208,13 @@ impl Core<'_> {
         if let Some(why) = self.lacking(a, id)? {
             return Ok(Out::refuse(14503, 1, why));
         }
-        let gifts = self.quest_gifts(id, q, a.job);
+        let mut gifts = self.quest_gifts(id, q, a.job);
+        if !q.choices.is_empty() {
+            if !q.choices.contains(&pick) {
+                return Ok(Out::refuse(14503, 1, "Choose one reward first"));
+            }
+            gifts.push(pick);
+        }
         if self.free_count(a.id)? < gifts.len() as i64 {
             return Ok(Out::refuse(14503, 1, format!("Bag is full, free {} slots first", gifts.len())));
         }

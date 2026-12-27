@@ -59,6 +59,7 @@ Data::load($db);
 foreach (json_decode(file_get_contents(__DIR__ . '/../../backend/data/bawaan.json'), true) as $kind => $rows) {
     Data::${$kind} = array_column($rows, 1, 0);
 }
+Data::$quest = array_map(static fn($q) => array_pad($q, 15, []), Data::$quest); // kolom hadiah pilihan boleh tidak ditulis
 $all = web('semua');
 foreach (array_keys(PAGES_TEST) as $kind) {                 // setiap entri bawaan bisa dibuka dan disimpan tanpa berubah
     check("daftar $kind", array_column($all['data'][$kind], 1, 0) == Data::${$kind});
@@ -97,6 +98,7 @@ $r = call((new Packet(5002))->wStr($u)->wStr($r['password']));
 check('akun bisa login', $r->byte() === 0);
 call((new Packet(1))->wLong($r->long())->wInt($r->int()));
 call((new Packet(10002))->wByte(0)->wByte(1)->wByte(3)->wInt(1)->wInt(2)->wInt(3)->wStr("N$u")->wStr('dev'));
+$db->run('DELETE FROM mails');
 $id = (int)$db->run('SELECT id FROM actors WHERE name=?', ["N$u"])->fetchColumn();
 check('masuk dunia', call((new Packet(2))->wInt($id))->byte() === 0);
 $jump = static fn(int $map) => call((new Packet(10506))->wShort($map)->wByte(0)->wByte(0)->wInt(64))->byte();
