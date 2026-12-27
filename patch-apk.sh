@@ -18,6 +18,9 @@ PIP="$W/app/smali/com/lori/app/PipActivity.smali"
 # pasang panggilan di awal PipActivity.onCreate
 kait() { sed -i '/^\.method protected onCreate(Landroid\/os\/Bundle;)V/,/^\.end method/ s|^    \.prologue$|&\n    invoke-static/range {p0 .. p0}, '"$1"'\n|' "$PIP"; grep -qF "$1" "$PIP" || { echo "Titik pasang tidak ditemukan: $1"; exit 1; }; }
 
+# Lengkapi teks yang belum berbahasa Inggris.
+python3 "$(dirname "$0")/alat/terjemah.py" "$W/app/assets/dict_en.txt"
+
 # Potret pet: dibuat dari sprite APK itu sendiri (butuh python3 + Pillow).
 python3 "$(dirname "$0")/alat/buat-potret.py" "$APK" "$W/app/assets/potret"
 mkdir -p "$W/app/smali/pvtk"
