@@ -148,6 +148,8 @@ $desa = static function (array $steps, string $label) use ($q, $s, $report): voi
         if ($id === 13) { // wajib punya 1 skill; dipinjam lewat database supaya uji toko skill tetap dari nol
             global $sql, $actor;
             check("$label belum belajar skill, ditolak", $q(14503, $to, $id)->byte() === 1);
+            $r = call((new Packet(10518))->wByte(2)->wShort($id));
+            check("$label auto-track ke guru skill", $r->byte() === 0);
             $sql->exec("INSERT INTO skills VALUES($actor,1,1)");
         }
         check("$label selesai quest $id", $q(14503, $to, $id)->byte() === 0);
@@ -439,6 +441,9 @@ foreach ([[14, 31, 30, 0, 0], [15, 30, 30, 7, 4], [16, 30, 31, 0, 0], [17, 31, 3
     $siapkan($id);
     if ($id === 16) {
         check('Timur: belum belajar skill, ditolak', $q(14503, $to, $id)->byte() === 1);
+        $kelas = (int)$dbh->query("SELECT job FROM actors WHERE id=$actor")->fetchColumn();
+        $r = call((new Packet(10518))->wByte(2)->wShort($id));
+        check('Timur: auto-track ke guru skill', $r->byte() === 0 && $r->byte() === 0 && $r->byte() === ($kelas === 1 ? 9 : 12) && $r->byte() === 14);
         $sql->exec("INSERT INTO skills VALUES($actor,1,1)");
     }
     for ($i = 0; $group && $i < $need; $i++) {

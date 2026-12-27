@@ -267,6 +267,12 @@ impl Core<'_> {
                 goal = q.hunts.iter().zip(s.kills).find(|(h, k)| *k < h.count).and_then(|(h, _)| self.hunting_ground(h.monster, a));
             }
         }
+        // Quest yang mewajibkan skill: selagi belum punya, antar dulu ke guru sekelasnya.
+        if mode == 2 && goal.is_none() && NEEDS_SKILL.contains(&arg) && self.quest_state(a)?.get(&arg).is_some_and(|s| !s.done)
+            && db::number(self.db, "SELECT COUNT(*) FROM skills WHERE actor_id=?", [a.id])? == 0
+        {
+            goal = self.mentor(a);
+        }
         let goal = goal.or_else(|| self.data.npc.get(&npc).filter(|n| n.kind == 0).map(|n| (n.map, n.x, n.y)));
         let Some((hops, (_, x, y))) = goal.and_then(|g| Some((monsters::path(self.data, a.map, g.0, a.east())?, g))) else {
             return Ok(None);
@@ -278,6 +284,14 @@ impl Core<'_> {
         }
         out.b(x).b(y);
         Ok(Some(out.buf))
+    }
+    /// Guru skill untuk kelas ini: peta sekarang diutamakan.
+    fn mentor(self, a: &Actor) -> Option<(i64, i64, i64)> {
+        let found: Vec<_> = self.data.npc.iter()
+            .filter(|(id, n)| n.kind == 7 && monsters::teaches(**id) == a.job && world::allowed(n.map, a.east()))
+            .map(|(_, n)| (n.map, n.x, n.y))
+            .collect();
+        found.iter().find(|g| g.0 == a.map).or(found.first()).copied()
     }
     /// Tempat berburu: peta sekarang diutamakan, lalu yang bisa didatangi.
     fn hunting_ground(self, monster: i64, a: &Actor) -> Option<(i64, i64, i64)> {

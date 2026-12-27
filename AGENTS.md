@@ -68,3 +68,4 @@ CP, quest 222-247 (isi celah Lv 10-14 dan antar dungeon) dan semua angkanya buat
 1.4.0: +37 tunggangan (gambar sudah ada di APK; nama & angka buatan sendiri kecuali "Mysterious Mount", "Fierce Tiger Mount", "Adorable Sheep Mount" dari kamus), +28 perlengkapan dari `assets/dict_en.txt` APK (angka diturunkan dari barang sejenis), +16 jenis pet & telur (buatan sendiri). Tampilan di game belum dicoba di HP. Sesi admin disimpan di tabel `admin_sessions` (30 hari), password panel bisa diganti dari Pengaturan.
 1.5.0: tampilan panel disusun ulang mengikuti video panel GM kiriman pemilik; aturan desain di `docs/DESIGN.md` (ikuti saat mengubah panel). Ganti password punya halaman sendiri.
 1.5.1: peta Guest Hall dirapikan (jalan batu menggantikan bercak tanah, NPC portal tidak tertutup gapura). Belum dicek di HP.
+1.5.2: auto-track quest 13/16 mengarah ke guru skill sekelas selagi karakter belum punya skill. Belum dicek di HP.

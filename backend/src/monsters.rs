@@ -21,7 +21,7 @@ const EXIT: i64 = 60; // penjaga pintu keluar dungeon
 const PET_TRAINER: i64 = 27;
 
 /// NPC => toko skill (= kelas)
-fn teaches(npc: i64) -> i64 {
+pub fn teaches(npc: i64) -> i64 {
     match npc {
         14 | 54 => 1, // 54/55: guru yang sama di Shushan (faksi Timur)
         15 | 55 => 2,
