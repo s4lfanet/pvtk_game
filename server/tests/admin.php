@@ -59,6 +59,7 @@ Data::load($db);
 foreach (json_decode(file_get_contents(__DIR__ . '/../../backend/data/bawaan.json'), true) as $kind => $rows) {
     Data::${$kind} = array_column($rows, 1, 0);
 }
+Data::$item = array_map(static fn($i) => array_pad($i, 10, []), Data::$item);
 Data::$quest = array_map(static fn($q) => array_pad($q, 15, []), Data::$quest); // kolom hadiah pilihan boleh tidak ditulis
 $all = web('semua');
 foreach (array_keys(PAGES_TEST) as $kind) {                 // setiap entri bawaan bisa dibuka dan disimpan tanpa berubah

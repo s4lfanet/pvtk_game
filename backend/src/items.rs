@@ -11,6 +11,7 @@ pub const BAG: Range<i64> = FIRST_SLOT..FIRST_SLOT + SLOTS;
 pub const STORE_SIZE: i64 = 30;
 const STORE: Range<i64> = 90..90 + STORE_SIZE; // gudang pribadi
 pub const KIND_USE: i64 = 27; // ITEM_TYPE_ANYTIME_USE
+pub const CHEST: i64 = 100; // Item.isChestItem di klien: dipakai dengan waitType 4
 pub const PET_EGG: i64 = 109; // power telur pet; nilainya = jenis pet
 pub const EXP_TICKET: i64 = 118;
 pub const PURIFY_STONE: i64 = 40004; // ID yang dikenal klien
@@ -24,7 +25,7 @@ pub fn write_attributes(p: &mut Out, d: &Data, id: i64) {
     if let Some(g) = d.equip.get(&id) {
         return gear::write_attributes(p, id, g);
     }
-    let unknown = Item { name: "?".into(), info: String::new(), icon: 35, price: 0, power: 0, value: 0, grade: 0, stack: 1, shop: 0 };
+    let unknown = Item { name: "?".into(), info: String::new(), icon: 35, price: 0, power: 0, value: 0, grade: 0, stack: 1, shop: 0, contents: vec![] };
     let i = d.item.get(&id).unwrap_or(&unknown);
     p.b(KIND_USE).s(id).t(&i.name).b(i.icon).t(&i.info)
         .b(i.grade).b(0).b(i.stack) // kualitas, ikat, tumpukan

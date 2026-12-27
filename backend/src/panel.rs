@@ -472,6 +472,18 @@ fn parse(d: &Data, kind: &str, columns: &Value, old: Option<&Value>, input: &Val
                 }
                 list.into()
             }
+            "isi" => {
+                let options = options(c);
+                let mut list: Vec<Value> = Vec::new();
+                for r in rows.into_iter().take(6).filter(|r| !cell(r, 0).is_empty()) {
+                    let id = pick(label, &cell(r, 0), &options)?;
+                    if list.iter().any(|l| l[0] == id) {
+                        return refuse("Isi peti tidak boleh sama dua kali.");
+                    }
+                    list.push(json!([id, number("Jumlah isi", &cell(r, 1), 1, 99)?]));
+                }
+                list.into()
+            }
             "gears" => {
                 let options = options(c);
                 let mut list: Vec<i64> = Vec::new();

@@ -21,10 +21,12 @@ static DEFAULTS: LazyLock<Rows> = LazyLock::new(|| {
             .collect()
     };
     let mut rows: Rows = all.into_iter().map(|(k, l)| (k, l.into_iter().collect())).collect();
-    // quest tanpa hadiah pilihan boleh tidak menulis kolom terakhir
-    for row in rows.get_mut("quest").into_iter().flat_map(|t| t.values_mut()) {
-        if let Value::Array(r) = row && r.len() == 14 {
-            r.push(Value::Array(vec![]));
+    // quest tanpa hadiah pilihan dan barang tanpa isi peti boleh tidak menulis kolom terakhir
+    for (kind, length) in [("quest", 14), ("item", 9)] {
+        for row in rows.get_mut(kind).into_iter().flat_map(|t| t.values_mut()) {
+            if let Value::Array(r) = row && r.len() == length {
+                r.push(Value::Array(vec![]));
+            }
         }
     }
     rows
@@ -34,7 +36,7 @@ pub fn defaults() -> &'static Rows {
 }
 
 #[derive(Clone)]
-pub struct Item { pub name: String, pub info: String, pub icon: i64, pub price: i64, pub power: i64, pub value: i64, pub grade: i64, pub stack: i64, pub shop: i64 }
+pub struct Item { pub name: String, pub info: String, pub icon: i64, pub price: i64, pub power: i64, pub value: i64, pub grade: i64, pub stack: i64, pub shop: i64, pub contents: Vec<(i64, i64)> }
 #[derive(Clone)]
 pub struct Equip {
     pub name: String, pub kind: i64, pub level: i64, pub grade: i64, pub job: i64, pub price: i64, pub sold: bool, pub atk: [i64; 2], pub def: [i64; 3],
@@ -93,6 +95,10 @@ fn cells(v: &Value) -> Result<Cells<'_>> {
 fn spawns(list: &[Value]) -> Result<Vec<Spawn>> {
     list.iter().map(|v| cells(v).and_then(|c| Ok(Spawn { group: c.n(0)?, x: c.n(1)?, y: c.n(2)? }))).collect()
 }
+/// Isi peti: daftar [nomor barang, jumlah].
+fn pairs(list: &[Value]) -> Result<Vec<(i64, i64)>> {
+    list.iter().map(|v| cells(v).and_then(|c| Ok((c.n(0)?, c.n(1)?)))).collect()
+}
 fn numbers(list: &[Value]) -> Result<Vec<i64>> {
     list.iter().map(|v| v.as_i64().ok_or_else(|| anyhow!("isi daftar bukan angka"))).collect()
 }
@@ -137,6 +143,7 @@ impl Data {
                 "monster" => vec![(8, Value::from(0)), (9, Value::from(0))],
                 "quest" => vec![(12, Value::Array(vec![])), (13, Value::from(1)), (14, Value::Array(vec![]))],
                 "petskill" => vec![(8, Value::from(0))],
+                "item" => vec![(9, Value::Array(vec![]))],
                 _ => vec![],
             } {
                 if row.len() == i {
@@ -160,7 +167,7 @@ impl Data {
         d.goods = d.item.clone();
         for (id, g) in &d.equip {
             let shop = if !g.sold { 0 } else if gear::is_weapon(g.kind) || g.kind == gear::MOUNT { gear::WEAPON_SHOP } else { gear::ARMOR_SHOP };
-            d.goods.insert(*id, Item { name: g.name.clone(), info: String::new(), icon: g.icon, price: g.price, power: 0, value: 0, grade: g.grade, stack: 1, shop });
+            d.goods.insert(*id, Item { name: g.name.clone(), info: String::new(), icon: g.icon, price: g.price, power: 0, value: 0, grade: g.grade, stack: 1, shop, contents: vec![] });
         }
         Ok(d)
     }
@@ -168,7 +175,7 @@ impl Data {
     fn add(&mut self, kind: &str, id: i64, row: &Value) -> Result<()> {
         let c = cells(row)?;
         match kind {
-            "item" => { self.item.insert(id, Item { name: c.t(0)?, info: c.t(1)?, icon: c.n(2)?, price: c.n(3)?, power: c.n(4)?, value: c.n(5)?, grade: c.n(6)?, stack: c.n(7)?, shop: c.n(8)? }); }
+            "item" => { self.item.insert(id, Item { name: c.t(0)?, info: c.t(1)?, icon: c.n(2)?, price: c.n(3)?, power: c.n(4)?, value: c.n(5)?, grade: c.n(6)?, stack: c.n(7)?, shop: c.n(8)?, contents: pairs(c.list(9)?)? }); }
             "equip" => {
                 self.equip.insert(id, Equip { name: c.t(0)?, kind: c.n(1)?, level: c.n(2)?, grade: c.n(3)?, job: c.n(4)?, price: c.n(5)?, sold: c.n(6)? != 0, atk: c.numbers(7)?, def: c.numbers(9)?,
                     power: [(c.n(12)?, c.n(13)?), (c.n(14)?, c.n(15)?)], look: c.n(16)?, icon: c.n(17)? });
@@ -301,6 +308,17 @@ impl Data {
         for n in self.npc.values() {
             if world::blocked(n.map, n.x, n.y) {
                 return no(format!("NPC {}: titik ({}, {}) terhalang.", n.name, n.x, n.y));
+            }
+        }
+        for i in self.item.values() {
+            if i.power == crate::items::CHEST && i.contents.is_empty() {
+                return no(format!("Peti {}: isinya masih kosong.", i.name));
+            }
+            for (id, count) in &i.contents {
+                let Some(good) = self.goods.get(id) else { return no(format!("Peti {}: isinya barang yang tidak ada.", i.name)) };
+                if *count < 1 || *count > good.stack {
+                    return no(format!("Peti {}: jumlah {} harus 1 sampai {}.", i.name, good.name, good.stack));
+                }
             }
         }
         let people: HashSet<i64> = self.people().collect();

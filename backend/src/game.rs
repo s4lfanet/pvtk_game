@@ -516,6 +516,23 @@ impl Game {
                 pet.write_item(&mut out, &self.data);
                 return Ok(Some(out));
             }
+            if let Some(chest) = item.filter(|i| action == 3 && i.power == items::CHEST && slot >= items::FIRST_SLOT) {
+                // semua isi harus muat, dihitung sebelum petinya dipakai
+                if core.free_count(a.id)? < chest.contents.len() as i64 {
+                    return Ok(Some(Out::fail(12001, "Your bag is full")));
+                }
+                core.remove(a.id, slot, 1)?;
+                let mut out = Out::new(12001);
+                out.b(wait).b(0).b(chest.contents.len() as i64); // peti dibuang klien sendiri
+                for &(id, count) in &chest.contents {
+                    if !core.add(a.id, id, count)? {
+                        return Err(anyhow!("isi peti tidak muat"));
+                    }
+                    out.b(1).b(count).b(0);
+                    items::write_item(&mut out, &self.data, items::Stack { slot: 0, id, count });
+                }
+                return Ok(Some(out));
+            }
             if let Some(item) = item && (action == 3 || action == 8) && (item.power == items::EXP_TICKET || [items::POTENTIAL_STONE, items::PURIFY_STONE].contains(&row.id)) {
                 return self.pet_item(p, wait, action, row, item.value, a).map(Some);
             }
@@ -880,7 +897,7 @@ impl Game {
         }
         // paket pemain baru lewat surat (isi buatan sendiri)
         let body = "Welcome! Take these supplies for your journey.".into();
-        mail::deliver(&self.db, a.id, &mail::gift(body, 500, vec![(1, 20), (3, 10)]))?;
+        mail::deliver(&self.db, a.id, &mail::gift(body, 500, vec![(40048, 1)]))?;
         let mut out = ok(10002);
         self.write_actor(&mut out, &a);
         Ok(out)

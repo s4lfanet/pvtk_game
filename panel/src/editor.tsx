@@ -55,6 +55,14 @@ function Input({ c, value, onChange, map }: { c: Column; value: any; onChange: (
         {[...value, ...(value.length < c.maks! ? [''] : [])].map((g: any, i: number) =>
           <Picker key={i} label={c.nama} options={c.pilihan!} from={c.gambar} value={g} empty="Tambah" onChange={v => onChange(v === '' ? value.filter((_: any, k: number) => k !== i) : put(value, i, v))} />)}
       </Group>)
+    case 'isi': return (
+      <Group c={c} hint={c.petunjuk ?? undefined}>
+        {[...value, ...(value.length < c.maks! ? [['', 1]] : [])].map((h: any[], i: number) => (
+          <div className="line" key={i}>
+            <Picker label="Barang di dalam peti" options={c.pilihan!} from={c.gambar} value={h[0]} empty="Tambah isi" onChange={v => onChange(v === '' ? value.filter((_: any, k: number) => k !== i) : put(value, i, [v, h[1]]))} />
+            {h[0] !== '' && <Num label="Jumlah" value={h[1]} min={1} max={99} onChange={v => onChange(put(value, i, [h[0], v]))} />}
+          </div>))}
+      </Group>)
     case 'hunts': return (
       <Group c={c}>
         {[...value, ...(value.length < 3 ? [['', 1]] : [])].map((h: any[], i: number) => (

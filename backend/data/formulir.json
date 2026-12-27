@@ -5,11 +5,12 @@
     {"nama":"Keterangan","tipe":"text","pilihan":null,"dari":null,"gambar":null,"min":null,"maks":120,"petunjuk":null},
     {"nama":"Nomor ikon","tipe":"int","pilihan":null,"dari":null,"gambar":"ikon","min":0,"maks":255,"petunjuk":null},
     {"nama":"Harga (silver)","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":1000000,"petunjuk":null},
-    {"nama":"Efek saat dipakai","tipe":"select","pilihan":[[49,"Memulihkan HP"],[51,"Memulihkan MP"],[109,"Menetaskan pet"],[118,"Menambah EXP pet"],[0,"Khusus (batu pet)"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
+    {"nama":"Efek saat dipakai","tipe":"select","pilihan":[[49,"Memulihkan HP"],[51,"Memulihkan MP"],[109,"Menetaskan pet"],[118,"Menambah EXP pet"],[100,"Peti hadiah"],[0,"Khusus (batu pet)"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
     {"nama":"Nilai efek","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":0,"maks":30000,"petunjuk":"Jumlah HP, MP, atau EXP. Untuk telur: nomor di halaman Jenis pet."},
     {"nama":"Kualitas","tipe":"select","pilihan":[[0,"Biasa"],[1,"Bagus"],[2,"Langka"],[3,"Epik"],[4,"Legenda"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
     {"nama":"Tumpukan maksimum","tipe":"int","pilihan":null,"dari":null,"gambar":null,"min":1,"maks":99,"petunjuk":null},
-    {"nama":"Dijual di desa","tipe":"select","pilihan":[[0,"Tidak"],[1,"Pedagang ramuan"],[4,"Pedagang pet"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null}
+    {"nama":"Dijual di desa","tipe":"select","pilihan":[[0,"Tidak"],[1,"Pedagang ramuan"],[4,"Pedagang pet"]],"dari":null,"gambar":null,"min":null,"maks":null,"petunjuk":null},
+    {"nama":"Isi peti","tipe":"isi","pilihan":[],"dari":"goods","gambar":"barang","min":null,"maks":6,"petunjuk":"Hanya untuk efek Peti hadiah."}
   ]},
   {"jenis":"equip","judul":"Perlengkapan","tentang":"Senjata, baju, cincin, dan tunggangan.","nomor_baru":[46000,46999],"kolom":[
     {"nama":"Nama","tipe":"text","pilihan":null,"dari":null,"gambar":null,"min":null,"maks":40,"petunjuk":null},

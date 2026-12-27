@@ -108,4 +108,4 @@ export const iconCount = (images: Images) => Object.keys(images).filter(k => k.s
 /** Data tersimpan <-> isian formulir. */
 export const toForm = (kind: Kind, r: Row): any[] => kind === 'spawn' ? [r.map(s => [...s])]
   : r.map((v, i) => kind === 'quest' && i === 8 ? v.map((h: any[]) => [h[0], h[2]]) : v === null ? [''] : structuredClone(v))
-export const blank = (kolom: Column[]): any[] => kolom.map(c => c.tipe === 'int' ? c.min : c.tipe === 'select' ? c.pilihan![0][0] : c.tipe === 'attack' ? [''] : ['gears', 'hunts', 'spawns'].includes(c.tipe) ? [] : '')
+export const blank = (kolom: Column[]): any[] => kolom.map(c => c.tipe === 'int' ? c.min : c.tipe === 'select' ? c.pilihan![0][0] : c.tipe === 'attack' ? [''] : ['gears', 'hunts', 'isi', 'spawns'].includes(c.tipe) ? [] : '')
