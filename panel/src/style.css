@@ -29,7 +29,7 @@ nav.side { display: none }
 nav.side.open { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 16px 12px 96px }
 nav.side a { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--text); text-decoration: none }
 nav.side a[aria-current] { border-color: var(--gold); color: var(--gold); font-weight: 600 }
-.bottom { position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(3, 1fr); background: #0b1730; border-top: 2px solid var(--line); padding-bottom: env(safe-area-inset-bottom) }
+.bottom { position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: #0b1730; border-top: 2px solid var(--line); padding-bottom: env(safe-area-inset-bottom) }
 .bottom > * { display: grid; place-items: center; min-height: 54px; border: 0; border-radius: 0; border-top: 3px solid transparent; margin-top: -2px; background: none; color: var(--dim); font: 600 .95rem system-ui, sans-serif; text-decoration: none }
 .bottom > [aria-current] { border-top-color: var(--gold); background: var(--panel); color: var(--gold) }
 main { padding: 20px 16px 96px; display: grid; gap: 14px; align-content: start; grid-template-columns: minmax(0, 1fr) }

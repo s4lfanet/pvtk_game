@@ -121,6 +121,12 @@ check('dungeon: jatah habis', $jump(100) === 255);
 check('beri barang: pemain online mendapat surat', str_contains(web("pemain/$id/barang", 'POST', ['item' => 1000, 'count' => 5])['pesan'], 'surat')
     && !in_array([1000, 5], web("pemain/$id")['barang'], true));
 check('barang milik pemain tidak bisa dihapus', str_contains(web('data/item/1000', 'DELETE')['salah'], 'masih dimiliki'));
+check('daftar online', in_array($id, array_column(web('online')['online'], 'id'), true));
+check('pengumuman kosong ditolak', web('pengumuman', 'POST', ['pesan' => '  '])['status'] === 422);
+check('pengumuman terkirim', str_contains(web('pengumuman', 'POST', ['pesan' => 'Hello'])['pesan'], 'pemain'));
+check('hadiah tanpa isi ditolak', web('hadiah', 'POST', ['tujuan' => 'semua'])['status'] === 422);
+check('hadiah tanpa penerima ditolak', web('hadiah', 'POST', ['tujuan' => '', 'silver' => 5])['status'] === 422);
+check('hadiah ke semua', str_contains(web('hadiah', 'POST', ['tujuan' => 'semua', 'silver' => 100, 'item' => 1000, 'count' => 2, 'pesan' => 'Enjoy'])['pesan'], 'terkirim'));
 check('atur ulang poin', web("pemain/$id/reset", 'POST', [])['status'] === 200 && count(web('pemain')['pemain']) >= 1);
 check('ganti password: yang lama salah ditolak tanpa keluar', web('password', 'POST', ['lama' => 'x', 'baru' => 'rahasia-baru-1'])['status'] === 422 && web('semua')['status'] === 200);
 check('ganti password: terlalu pendek ditolak', web('password', 'POST', ['lama' => $argv[1], 'baru' => 'pendek'])['status'] === 422);

@@ -268,6 +268,27 @@ fn route(app: &App, method: &Method, path: &str, input: &Value, raw: &Bytes) -> 
             let password = new_password(&g.db, &user)?;
             Ok(json!({ "pesan": format!("Akun {user} siap."), "username": user, "password": password }))
         }
+        ["online"] if get => {
+            // posisi dibaca dari database: peta di memori tidak diperbarui saat pindah
+            let mut list = Vec::new();
+            for actor in g.social.online() {
+                if let Some(a) = db::Actor::load(&g.db, actor.id)? {
+                    list.push(json!({ "id": a.id, "name": a.name, "level": a.level, "peta": world::name(&g.data, a.map) }));
+                }
+            }
+            Ok(json!({ "online": list }))
+        }
+        ["pengumuman"] if post => {
+            let body: String = text(input, "pesan").trim().chars().take(80).collect();
+            if body.is_empty() {
+                return refuse("Tulis pesannya dulu.");
+            }
+            match g.social.announce(&body) {
+                0 => refuse("Tidak ada pemain yang sedang online."),
+                n => Ok(done(format!("Pesan tampil di chat {n} pemain."))),
+            }
+        }
+        ["hadiah"] if post => send_gift(&g, input),
         ["pemain"] if get => {
             let list = db::list(&g.db, "SELECT a.id, a.name, a.level, a.money, a.job, a.map, c.username FROM actors a JOIN accounts c ON c.id=a.account_id ORDER BY a.level DESC, a.id", [], |r| {
                 Ok(json!({ "id": r.get::<_, i64>(0)?, "name": r.get::<_, String>(1)?, "level": r.get::<_, i64>(2)?, "money": r.get::<_, i64>(3)?, "job": r.get::<_, i64>(4)?,
@@ -483,6 +504,47 @@ fn parse(d: &Data, kind: &str, columns: &Value, old: Option<&Value>, input: &Val
         });
     }
     Ok(if kind == "spawn" { out.swap_remove(0) } else { out.into() })
+}
+
+/// Surat hadiah untuk satu karakter atau semua karakter.
+fn send_gift(g: &game::Game, input: &Value) -> Answer {
+    let body: String = text(input, "pesan").trim().chars().take(300).collect();
+    let silver = number("Silver", &Some(text(input, "silver")).filter(|s| !s.is_empty()).unwrap_or_else(|| "0".into()), 0, 100_000_000)?;
+    let mut items = Vec::new();
+    let item = text(input, "item");
+    if !item.is_empty() {
+        let item = item.parse().unwrap_or(0);
+        let Some(good) = g.data.goods.get(&item) else { return refuse("Barang tidak dikenal.") };
+        items.push((item, text(input, "count").parse::<i64>().unwrap_or(1).clamp(1, 99).min(good.stack)));
+    }
+    if body.is_empty() && silver == 0 && items.is_empty() {
+        return refuse("Isi pesan, silver, atau barang dulu.");
+    }
+    let to = text(input, "tujuan");
+    let ids: Vec<i64> = match to.as_str() {
+        "semua" => db::list(&g.db, "SELECT id FROM actors WHERE delete_at=0", [], |r| r.get(0))?,
+        id => db::list(&g.db, "SELECT id FROM actors WHERE delete_at=0 AND id=?", [id.parse::<i64>().unwrap_or(0)], |r| r.get(0))?,
+    };
+    if ids.is_empty() {
+        return refuse("Pilih penerima dulu.");
+    }
+    let body = if body.is_empty() { "A gift from the game master.".into() } else { body };
+    let mail = mail::gift(body, silver, items);
+    let change = g.db.unchecked_transaction().map_err(anyhow::Error::from)?;
+    let mut news = Vec::new();
+    for id in &ids {
+        if let Some(number) = mail::deliver(&g.db, *id, &mail)? {
+            news.push((*id, number));
+        }
+    }
+    change.commit().map_err(anyhow::Error::from)?;
+    for (id, number) in &news {
+        g.notify(*id, &mail::notice(*number, &mail.title));
+    }
+    match ids.len() - news.len() {
+        0 => Ok(done(format!("Surat terkirim ke {} karakter.", news.len()))),
+        full => Ok(done(format!("Surat terkirim ke {} karakter. {full} kotak surat penuh.", news.len()))),
+    }
 }
 
 fn player(g: &game::Game, id: i64, rest: &[&str], get: bool, input: &Value) -> Answer {

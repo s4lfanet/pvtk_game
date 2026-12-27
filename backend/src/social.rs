@@ -48,6 +48,18 @@ impl Social {
     pub fn link(&self, actor: i64) -> Option<&Link> {
         self.0.values().find(|p| p.actor.id == actor).map(|p| &p.link)
     }
+    /// Semua pemain yang sedang online.
+    pub fn online(&self) -> impl Iterator<Item = &Actor> {
+        self.0.values().map(|p| &p.actor)
+    }
+    /// Pesan sistem di chat dunia; flag 8192 membuat klien menampilkannya tanpa nama. @return jumlah penerima
+    pub fn announce(&self, text: &str) -> usize {
+        let out = message(13510, 0, "", 8192, text);
+        for p in self.0.values() {
+            p.link.send(&out);
+        }
+        self.0.len()
+    }
     /// Pemain yang chat-nya tidak diteruskan ke `actor`.
     pub fn set_blocked(&mut self, actor: i64, blocked: HashSet<i64>) {
         if let Some(p) = self.0.values_mut().find(|p| p.actor.id == actor) {

@@ -169,6 +169,40 @@ export function Player({ id }: { id: number }) {
   )
 }
 
+type Online = { id: number; name: string; level: number; peta: string }
+export function Gm() {
+  const { fail, say, world } = useStore()
+  const [online, setOnline] = useState<Online[] | null>(null), [players, setPlayers] = useState<PlayerRow[]>([]), [shout, setShout] = useState('')
+  const [gift, setGift] = useState({ tujuan: '', pesan: '', silver: '', item: '' as any, count: '1' })
+  const load = useCallback(() => api<{ online: Online[] }>('online').then(r => setOnline(r.online), fail), [fail])
+  useEffect(() => { load(); api<{ pemain: PlayerRow[] }>('pemain').then(r => setPlayers(r.pemain), fail); const t = setInterval(load, 10000); return () => clearInterval(t) }, [load, fail])
+  const options = useMemo(() => [...world.data.item, ...world.data.equip].map(([i, r]) => [i, `${i}. ${r[0]}`] as Option), [world])
+  const announce = async (e: FormEvent) => { e.preventDefault(); try { say((await api('pengumuman', 'POST', { pesan: shout })).pesan); setShout('') } catch (x) { fail(x) } }
+  const send = async (e: FormEvent) => {
+    e.preventDefault()
+    if (gift.tujuan === 'semua' && !confirm(`Kirim ke semua ${players.length} karakter?`)) return
+    try { say((await api('hadiah', 'POST', gift)).pesan); setGift({ tujuan: '', pesan: '', silver: '', item: '', count: '1' }) } catch (x) { fail(x) }
+  }
+  return (
+    <>
+      <h1>Alat GM</h1>
+      <section className="card"><h2>Sedang online{online && ` (${online.length})`}</h2>
+        {online && !online.length && <p className="dim">Tidak ada pemain di dalam game.</p>}
+        <ul className="list">{online?.map(p => <li key={p.id}><a href={`#/pemain/${p.id}`}><span className="what"><strong>{p.name}</strong><span className="dim">Level {p.level}, di {p.peta}</span></span></a></li>)}</ul></section>
+      <form className="form card" onSubmit={announce}><h2 className="wide">Pesan ke semua yang online</h2>
+        <Field label="Pesan di chat game" hint="Tulis dalam bahasa Inggris, paling banyak 80 huruf." wide><input required maxLength={80} value={shout} onChange={e => setShout(e.target.value)} /></Field>
+        <div className="actions wide"><button>Kirim pesan</button></div></form>
+      <form className="form card" onSubmit={send}><h2 className="wide">Surat hadiah</h2>
+        <Field label="Penerima"><select required value={gift.tujuan} onChange={e => setGift({ ...gift, tujuan: e.target.value })}><option value="">Pilih penerima</option><option value="semua">Semua karakter</option>{players.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
+        <Field label="Silver"><input type="number" inputMode="numeric" min={0} value={gift.silver} onChange={e => setGift({ ...gift, silver: e.target.value })} /></Field>
+        <div className="field"><span>Barang</span><Picker label="Barang" options={options} from="barang" value={gift.item} empty="Tanpa barang" onChange={item => setGift({ ...gift, item })} /></div>
+        <Field label="Jumlah"><input type="number" min={1} max={99} value={gift.count} onChange={e => setGift({ ...gift, count: e.target.value })} /></Field>
+        <Field label="Isi surat" hint="Bahasa Inggris. Boleh dikosongkan." wide><textarea rows={3} maxLength={300} value={gift.pesan} onChange={e => setGift({ ...gift, pesan: e.target.value })} /></Field>
+        <div className="actions wide"><button>Kirim surat</button></div></form>
+    </>
+  )
+}
+
 export function Settings() {
   const { fail, say, refresh, images, world } = useStore()
   const [s, setS] = useState<Record<string, string> | null>(null), [busy, setBusy] = useState(false)
