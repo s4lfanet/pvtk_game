@@ -7,17 +7,18 @@ pub const GATE: i64 = 2;
 pub const HALL: i64 = 3; // lanjutan faksi Timur (Swordsman, Taoist)
 pub const SQUARE: i64 = 4; // lanjutan HALL
 pub const FOREST: i64 = 5; // lanjutan GATE
+const OLD_HALL: i64 = 6; // bentuk lama Guest Hall, masih dipakai dungeon bertema 3
 pub const WIDTH: i64 = 28; // tile @24px, sama untuk semua peta
 pub const HEIGHT: i64 = 35;
 pub const START: (i64, i64) = (13, 11); // posisi awal di desa
 pub const NAMES: [(i64, &str); 5] =
     [(VILLAGE, "World Village"), (GATE, "Village Gate"), (HALL, "Guest Hall"), (SQUARE, "Divine Sword Square"), (FOREST, "Maple Forest")];
-const ENTRIES: [(i64, i64); 5] = [(13, 11), (14, 6), (13, 11), (13, 5), (13, 5)];
+const ENTRIES: [(i64, i64); 5] = [(13, 11), (14, 6), (20, 7), (13, 5), (13, 5)];
 const RIVER_ROW: i64 = 19; // sungai di bawah jembatan batu Shenjian Guangchang
 const FENCE_ROW: i64 = 21; // sungai pemisah desa dan lapangan (dua baris)
 
 /// Indeks => ID gambar di /map/1.pd (ada di dalam APK).
-const IMAGES: [i64; 50] = [444, 162, 417, 380, 47, 705, 804, 1231, 1232, 87, 268, 24, 890, 1105, 1110, 72, 332, 334, 85, 23, 6, 267, 3, 4, 73, 19, 391, 392, 398, 399, 412, 413, 411, 429, 401, 402, 403, 408, 425, 549, 551, 328, 329, 420, 422, 512, 393, 395, 363, 365];
+const IMAGES: [i64; 58] = [444, 162, 417, 380, 47, 705, 804, 1231, 1232, 87, 268, 24, 890, 1105, 1110, 72, 332, 334, 85, 23, 6, 267, 3, 4, 73, 19, 391, 392, 398, 399, 412, 413, 411, 429, 401, 402, 403, 408, 425, 549, 551, 328, 329, 420, 422, 512, 393, 395, 363, 365, 390, 36, 544, 249, 319, 320, 361, 383];
 // [ID gambar, x tengah, baris bawah, jumlah tile terhalang (lebar)]
 /// Urut menurut peta 1-5.
 const OBJECTS: [&[(i64, i64, i64, i64)]; 5] = [
@@ -105,13 +106,14 @@ struct Layout {
     objects: Vec<Object>,
     blocked: HashSet<(i64, i64)>,
 }
-static LAYOUTS: LazyLock<[Layout; 5]> = LazyLock::new(|| std::array::from_fn(|i| layout(i as i64 + 1)));
+static LAYOUTS: LazyLock<[Layout; 6]> = LazyLock::new(|| std::array::from_fn(|i| layout(i as i64 + 1)));
 
 fn is_water(map: i64, x: i64, y: i64) -> bool {
     match map {
         VILLAGE => x >= 26 - (y % 7 < 3) as i64 && y >= 9 || ((y == FENCE_ROW || y == FENCE_ROW - 1) && !(12..=15).contains(&x) && x >= 2),
         SQUARE => (y == RIVER_ROW || y == RIVER_ROW + 1) && !(12..=15).contains(&x),
-        HALL => y >= 15 && (x <= 2 || x >= 25),
+        HALL => !hall_walk(x, y) || ((14..=17).contains(&x) && (7..=8).contains(&y)), // kolam berbatu pijakan
+        OLD_HALL => y >= 15 && (x <= 2 || x >= 25),
         _ => false,
     }
 }
@@ -120,7 +122,8 @@ fn is_stone(map: i64, x: i64, y: i64) -> bool {
     let (path, within) = ((12..=15).contains(&x), |x0, x1, y0, y1| (x0..=x1).contains(&x) && (y0..=y1).contains(&y));
     match map {
         // pelataran, jalan lurus ke selatan, dan cabang ke dua murid
-        HALL => within(9, 18, 7, 14) || within(12, 15, 3, HEIGHT - 2) || within(6, 21, 23, 24),
+        HALL => HALL_STONE.iter().any(|&(x0, x1, y0, y1)| within(x0, x1, y0, y1)),
+        OLD_HALL => within(9, 18, 7, 14) || within(12, 15, 3, HEIGHT - 2) || within(6, 21, 23, 24),
         SQUARE => path || within(8, 19, 9, 13) || within(6, 21, 23, 32),
         FOREST => false,
         GATE => path || within(10, 19, 23, 30),
@@ -129,7 +132,10 @@ fn is_stone(map: i64, x: i64, y: i64) -> bool {
 }
 
 fn layout(map: i64) -> Layout {
-    let m = map as usize - 1;
+    if map == HALL {
+        return hall_layout();
+    }
+    let m = if map == OLD_HALL { HALL as usize - 1 } else { map as usize - 1 };
     let (mut objects, mut blocked) = (Vec::new(), HashSet::new());
     let mut block = |x0: i64, x1: i64, y0: i64, y1: i64| {
         for y in y0.max(0)..=y1.min(HEIGHT - 1) {
@@ -208,7 +214,7 @@ fn cliffs(map: i64, objects: &mut Vec<Object>) {
             objects.push((411, x, river - 18, 0));
             objects.push((411, x, river + 30, 0));
         }
-    } else if map == HALL {
+    } else if map == OLD_HALL {
         for (i, y) in [17, 23, 29].into_iter().enumerate() {
             objects.push((if i % 2 == 1 { 391 } else { 425 }, 3 * 24 - 8, y * 24 + 20, 0));
             objects.push((if i % 2 == 1 { 425 } else { 391 }, 25 * 24 + 8, y * 24 + 20, 2));
@@ -217,10 +223,107 @@ fn cliffs(map: i64, objects: &mut Vec<Object>) {
         objects.push((395, 26 * 24, 20 * 24, 2)); // bangau
     }
 }
+// Guest Hall disusun meniru video server asli: serambi bundar di timur laut, kolam teratai,
+// tangga lumut turun ke padang, jembatan kayu, lalu pelataran batu. Selain area ini adalah air.
+/// Kotak yang bisa diinjak: (x0, x1, y0, y1).
+const HALL_WALK: [(i64, i64, i64, i64); 8] = [
+    (18, 24, 4, 9),    // serambi penyambut
+    (14, 17, 7, 8),    // batu pijakan di kolam
+    (8, 13, 6, 10),    // tempat Ziyan
+    (10, 13, 11, 15),  // tangga
+    (3, 23, 16, 21),   // padang
+    (8, 11, 22, 25),   // jembatan kayu
+    (4, 13, 26, 30),   // pelataran pedupaan
+    (10, 19, 27, 33),  // jalan ke Divine Sword Square
+];
+const HALL_STONE: [(i64, i64, i64, i64); 2] = [(18, 24, 4, 9), (4, 13, 26, 29)];
+
+fn hall_walk(x: i64, y: i64) -> bool {
+    HALL_WALK.iter().any(|&(x0, x1, y0, y1)| (x0..=x1).contains(&x) && (y0..=y1).contains(&y))
+}
+/// Gambar rata di atas tanah: serambi, tangga, jembatan, batu pijakan.
+fn hall_ground() -> Vec<Object> {
+    let at = |img, x: i64, y: i64, turn| (img, x, y, turn);
+    let mut out = vec![at(544, 473, 188, 2), at(544, 559, 188, 0)]; // lantai bundar: dua paruh
+    for (i, y) in (0..).zip([300, 335, 370]) {
+        out.push(at(390, 288 - i * 3, y + 20, 0)); // tangga
+    }
+    for y in [560, 596, 630] {
+        out.push(at(36, 228, y, 0)); // papan jembatan
+    }
+    for (x, y) in [(348, 196), (382, 210), (414, 194)] {
+        out.push(at(361, x, y, 0));
+    }
+    out
+}
+fn hall_layout() -> Layout {
+    let mut objects = Vec::new();
+    let mut blocked = HashSet::new();
+    for y in 0..HEIGHT {
+        for x in 0..WIDTH {
+            if hall_walk(x, y) {
+                continue;
+            }
+            blocked.insert((x, y));
+            let (px, py) = (x * 24 + 12, y * 24 + 23);
+            let pick = (x * 7 + y * 13 + x * y) % 12;
+            let turn = if (x + y) % 2 == 0 { 0 } else { 2 };
+            if hall_walk(x, y + 1) {
+                // tepi utara: tebing putih tinggi di belakang pemain
+                if x % 2 == 0 {
+                    objects.push((if pick % 2 == 0 { 412 } else { 413 }, px, py, turn));
+                }
+            } else if hall_walk(x, y - 1) {
+                // tepi selatan: batu rendah agar tidak menutupi pemain
+                if x % 2 == 1 {
+                    objects.push((391, px, py - 4, turn));
+                }
+            } else if hall_walk(x - 1, y) || hall_walk(x + 1, y) {
+                if y % 2 == 0 {
+                    objects.push((if pick % 2 == 0 { 398 } else { 399 }, px, py + 8, turn));
+                }
+            } else {
+                // jauh dari jalan: air bertabur teratai, batu, buih, dan semak
+                let img = match pick {
+                    0 if x % 2 == 0 => 401,
+                    1 if y % 2 == 0 => 402,
+                    2 => 383,
+                    3 if x < 9 => 320,
+                    4 if y > 22 => 319,
+                    5 if y % 3 == 0 => 392,
+                    6 if x % 3 == 0 => 87,
+                    7 if y < 4 => 412,
+                    8 if x % 2 == 1 => 408,
+                    _ => continue,
+                };
+                objects.push((img, px, py, turn));
+            }
+        }
+    }
+    // pilar jembatan, pedupaan, bangau, dan tanaman
+    for (img, x, y) in [
+        (249, 186, 548), (249, 282, 548), (249, 186, 640), (249, 282, 640), (393, 132, 660), (395, 610, 330),
+        (429, 96, 400), (429, 576, 400), (87, 60, 540), (268, 520, 620), (363, 190, 170),
+    ] {
+        objects.push((img, x, y, 0));
+    }
+    for (img, x, y) in [
+        (332, 6, 18), (334, 20, 19), (328, 16, 16), (329, 5, 20), (549, 9, 9), (551, 12, 17), (420, 15, 19), (422, 11, 31),
+        (332, 17, 29), (334, 9, 7),
+    ] {
+        objects.push((img, x * 24, y * 24 + 12, 0));
+    }
+    Layout { objects, blocked }
+}
 /// Jalan tanah: digambar dengan bercak tanah bertepi lembut.
 fn trail(map: i64) -> Vec<Object> {
     let mut out = Vec::new();
-    for &(x0, y0, x1, y1) in TRAILS[map as usize - 1] {
+    let paths = match map {
+        HALL => &[(9, 17, 13, 20), (13, 20, 8, 17)][..],
+        OLD_HALL => &[],
+        _ => TRAILS[map as usize - 1],
+    };
+    for &(x0, y0, x1, y1) in paths {
         let steps = ((x1 - x0).abs().max((y1 - y0).abs()) as f64 / 2.6).ceil() as i64;
         let at = |a: i64, b: i64, i: i64| ((a as f64 + ((b - a) * i) as f64 / steps as f64) * 24.0) as i64;
         for i in 0..=steps {
@@ -238,14 +341,19 @@ pub fn allowed(map: i64, east: bool) -> bool {
 }
 /// Peta asli yang bentuknya dipakai: dungeon meminjam bentuk peta lain.
 pub fn theme(d: &Data, map: i64) -> i64 {
-    d.dungeon.get(&map).map_or(map, |d| d.theme)
+    d.dungeon.get(&map).map_or(map, |d| shape(d.theme))
+}
+/// Nomor tema dungeon -> bentuk peta.
+pub fn shape(theme: i64) -> i64 {
+    if theme == HALL { OLD_HALL } else { theme }
 }
 pub fn name(d: &Data, map: i64) -> &str {
     NAMES.iter().find(|n| n.0 == map).map(|n| n.1).or_else(|| d.dungeon.get(&map).map(|d| d.name.as_str())).unwrap_or("?")
 }
 /// Titik masuk dungeon.
 pub fn entry(d: &Data, map: i64) -> (i64, i64) {
-    ENTRIES.get(theme(d, map) as usize - 1).copied().unwrap_or(START)
+    let like = d.dungeon.get(&map).map_or(map, |d| d.theme);
+    ENTRIES.get(like as usize - 1).copied().unwrap_or(START)
 }
 /// Tempat penjaga pintu keluar dungeon.
 pub fn exit(d: &Data, map: i64) -> (i64, i64) {
@@ -265,7 +373,7 @@ pub fn bytes(d: &Data, map: i64) -> Vec<u8> {
     let mut b = Out::default();
     b.utf(name(d, map));
     let map = theme(d, map);
-    let layout = &LAYOUTS[(map as usize - 1).min(4)];
+    let layout = &LAYOUTS[(map as usize - 1).min(5)];
     b.b(WIDTH).b(HEIGHT).b(IMAGES.len() as i64);
     for id in IMAGES {
         b.s(id).b(0);
@@ -288,7 +396,10 @@ pub fn bytes(d: &Data, map: i64) -> Vec<u8> {
         }
     }
     let image = |img: i64| IMAGES.iter().position(|i| *i == img).unwrap_or(0) as i64;
-    let trail = trail(map);
+    let mut trail = trail(map);
+    if map == HALL {
+        trail.extend(hall_ground());
+    }
     b.b(3).s(trail.len() as i64); // layer piksel: jalan tanah
     for (img, x, y, turn) in trail {
         b.s(x).s(y).b(image(img)).b(turn);

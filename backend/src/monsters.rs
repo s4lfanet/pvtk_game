@@ -55,7 +55,7 @@ const PORTALS: [i64; 7] = [12, 23, 24, 35, 36, 43, 53];
 /// Tujuan portal: peta, x, y, teks; Xuan Jie mengantar faksi Timur ke Yingke Dian.
 fn destination(npc: i64, east: bool) -> (i64, i64, i64, &'static str) {
     match npc {
-        12 if east => (HALL, START.0, START.1, "Go to the Guest Hall"),
+        12 if east => (HALL, 20, 7, "Go to the Guest Hall"),
         12 => (GATE, 14, 6, "Go to the Village Gate"),
         24 => (FOREST, 13, 5, "Go to Maple Forest"),
         35 => (SQUARE, 13, 5, "Go to Divine Sword Square"),

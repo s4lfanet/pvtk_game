@@ -438,7 +438,7 @@ check('karakter Timur masuk dunia', $w->byte() === 0);
 check('peta awal Timur: Shushan', (int)$dbh->query("SELECT map FROM actors WHERE id=$actor")->fetchColumn() === 3);
 check('Timur tidak bisa ambil quest desa', $q(14502, 6, 1)->byte() === 1);
 $o = call((new Packet(14501))->wShort(31)->wByte(0)->wByte(0));
-check('Elder menawarkan quest sambutan', $o->byte() >= 1);
+check('Greeter menawarkan quest sambutan', $o->byte() >= 1);
 check('guru Hero ada di Shushan', ($r = call((new Packet(14001))->wShort(1)))->short() === 1 && $r->byte() > 0);
 check('Timur tidak bisa ke Cổng Làng', call((new Packet(10506))->wShort(2)->wByte(0)->wByte(0)->wInt(64))->byte() !== 0);
 foreach ([[14, 31, 30, 0, 0], [15, 30, 30, 7, 2], [16, 30, 31, 0, 0], [17, 31, 32, 8, 2], [18, 32, 33, 9, 2], [19, 33, 30, 10, 1]] as [$id, $from, $to, $group, $need]) {
@@ -448,7 +448,7 @@ foreach ([[14, 31, 30, 0, 0], [15, 30, 30, 7, 2], [16, 30, 31, 0, 0], [17, 31, 3
         check('Timur: belum belajar skill, ditolak', $q(14503, $to, $id)->byte() === 1);
         $kelas = (int)$dbh->query("SELECT job FROM actors WHERE id=$actor")->fetchColumn();
         $r = call((new Packet(10518))->wByte(2)->wShort($id));
-        check('Timur: auto-track ke guru skill', $r->byte() === 0 && $r->byte() === 0 && $r->byte() === ($kelas === 1 ? 9 : 12) && $r->byte() === 14);
+        check('Timur: auto-track ke guru skill', $r->byte() === 0 && $r->byte() === 0 && $r->byte() === ($kelas === 1 ? 7 : 16) && $r->byte() === 16);
         $sql->exec("INSERT INTO skills VALUES($actor,1,1)");
     }
     for ($i = 0; $group && $i < $need; $i++) {

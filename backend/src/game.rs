@@ -241,7 +241,11 @@ impl Game {
         let Some(a) = Actor::load(&self.db, id)?.filter(|_| mine) else { return Ok(Out::refuse(2, 1, "Character not found")) };
         c.actor = Some(id);
         // peta milik faksi lain, atau posisi lama kini tertutup
-        if !world::allowed(a.map, a.east()) || !world::can_walk(&self.data, a.map, a.gx, a.gy) {
+        if world::allowed(a.map, a.east()) && !world::can_walk(&self.data, a.map, a.gx, a.gy) && world::NAMES.iter().any(|n| n.0 == a.map) {
+            // bentuk peta bisa berubah setelah update: pindah ke titik masuk peta yang sama
+            let (x, y) = world::entry(&self.data, a.map);
+            db::run(&self.db, "UPDATE actors SET gx=?, gy=? WHERE id=?", [x, y, id])?;
+        } else if !world::allowed(a.map, a.east()) || !world::can_walk(&self.data, a.map, a.gx, a.gy) {
             db::run(&self.db, "UPDATE actors SET map=?, gx=?, gy=? WHERE id=?", [world::VILLAGE, world::START.0, world::START.1, id])?;
         }
         self.core().split_stacks(id)?;
@@ -894,8 +898,9 @@ impl Game {
         db::run(&self.db, "INSERT INTO actors(id,account_id,name,sex,race,job,icon1,icon2,icon3,money) VALUES((SELECT MAX(1000,COALESCE(MAX(id),0))+1 FROM actors),?,?,?,?,?,?,?,?,50)", (account, name, sex, race, job, i1, i2, i3))?;
         let a = Actor::load(&self.db, self.db.last_insert_rowid())?.ok_or_else(|| anyhow!("karakter baru hilang"))?;
         db::run(&self.db, "UPDATE actors SET armed=1 WHERE id=?", [a.id])?; // senjata pertama datang dari quest, bukan otomatis
-        if a.east() { // Timur lahir di Shushan (Guest Hall); posisi awalnya sama dengan bawaan
-            db::run(&self.db, "UPDATE actors SET map=? WHERE id=?", [world::HALL, a.id])?;
+        if a.east() { // Timur lahir di Shushan (Guest Hall)
+            let (x, y) = world::entry(&self.data, world::HALL);
+            db::run(&self.db, "UPDATE actors SET map=?, gx=?, gy=? WHERE id=?", [world::HALL, x, y, a.id])?;
         }
         // paket pemain baru lewat surat (isi buatan sendiri)
         let body = "Welcome! Take these supplies for your journey.".into();
