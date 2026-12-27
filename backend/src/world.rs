@@ -18,7 +18,7 @@ const RIVER_ROW: i64 = 19; // sungai di bawah jembatan batu Shenjian Guangchang
 const FENCE_ROW: i64 = 21; // sungai pemisah desa dan lapangan (dua baris)
 
 /// Indeks => ID gambar di /map/1.pd (ada di dalam APK).
-const IMAGES: [i64; 58] = [444, 162, 417, 380, 47, 705, 804, 1231, 1232, 87, 268, 24, 890, 1105, 1110, 72, 332, 334, 85, 23, 6, 267, 3, 4, 73, 19, 391, 392, 398, 399, 412, 413, 411, 429, 401, 402, 403, 408, 425, 549, 551, 328, 329, 420, 422, 512, 393, 395, 363, 365, 390, 36, 544, 249, 319, 320, 361, 383];
+const IMAGES: [i64; 53] = [444, 162, 417, 380, 47, 705, 804, 1231, 1232, 87, 268, 24, 890, 1105, 1110, 72, 332, 334, 85, 23, 6, 267, 3, 4, 73, 19, 391, 392, 398, 399, 412, 413, 411, 429, 401, 402, 403, 408, 425, 549, 551, 328, 329, 420, 422, 512, 393, 395, 363, 365, 390, 36, 249];
 // [ID gambar, x tengah, baris bawah, jumlah tile terhalang (lebar)]
 /// Urut menurut peta 1-5.
 const OBJECTS: [&[(i64, i64, i64, i64)]; 5] = [
@@ -112,7 +112,7 @@ fn is_water(map: i64, x: i64, y: i64) -> bool {
     match map {
         VILLAGE => x >= 26 - (y % 7 < 3) as i64 && y >= 9 || ((y == FENCE_ROW || y == FENCE_ROW - 1) && !(12..=15).contains(&x) && x >= 2),
         SQUARE => (y == RIVER_ROW || y == RIVER_ROW + 1) && !(12..=15).contains(&x),
-        HALL => !hall_walk(x, y) || ((14..=17).contains(&x) && (7..=8).contains(&y)), // kolam berbatu pijakan
+        HALL => !hall_walk(x, y),
         OLD_HALL => y >= 15 && (x <= 2 || x >= 25),
         _ => false,
     }
@@ -223,12 +223,12 @@ fn cliffs(map: i64, objects: &mut Vec<Object>) {
         objects.push((395, 26 * 24, 20 * 24, 2)); // bangau
     }
 }
-// Guest Hall disusun meniru video server asli: serambi bundar di timur laut, kolam teratai,
+// Guest Hall disusun meniru video server asli: serambi batu di timur laut, kolam teratai,
 // tangga lumut turun ke padang, jembatan kayu, lalu pelataran batu. Selain area ini adalah air.
 /// Kotak yang bisa diinjak: (x0, x1, y0, y1).
 const HALL_WALK: [(i64, i64, i64, i64); 8] = [
     (18, 24, 4, 9),    // serambi penyambut
-    (14, 17, 7, 8),    // batu pijakan di kolam
+    (14, 17, 7, 8),    // jalan batu di atas kolam
     (8, 13, 6, 10),    // tempat Ziyan
     (10, 13, 11, 15),  // tangga
     (3, 23, 16, 21),   // padang
@@ -236,74 +236,59 @@ const HALL_WALK: [(i64, i64, i64, i64); 8] = [
     (4, 13, 26, 30),   // pelataran pedupaan
     (10, 19, 27, 33),  // jalan ke Divine Sword Square
 ];
-const HALL_STONE: [(i64, i64, i64, i64); 2] = [(18, 24, 4, 9), (4, 13, 26, 29)];
+const HALL_STONE: [(i64, i64, i64, i64); 3] = [(18, 24, 4, 9), (14, 17, 7, 8), (4, 13, 26, 29)];
 
 fn hall_walk(x: i64, y: i64) -> bool {
     HALL_WALK.iter().any(|&(x0, x1, y0, y1)| (x0..=x1).contains(&x) && (y0..=y1).contains(&y))
 }
-/// Gambar rata di atas tanah: serambi, tangga, jembatan, batu pijakan.
+/// Gambar rata di atas tanah: tangga dan jembatan.
 fn hall_ground() -> Vec<Object> {
     let at = |img, x: i64, y: i64, turn| (img, x, y, turn);
-    let mut out = vec![at(544, 473, 188, 2), at(544, 559, 188, 0)]; // lantai bundar: dua paruh
-    for (i, y) in (0..).zip([300, 335, 370]) {
-        out.push(at(390, 288 - i * 3, y + 20, 0)); // tangga
+    let mut out = Vec::new();
+    for y in [320, 355, 390] {
+        out.push(at(390, 288, y, 0)); // tangga
     }
     for y in [560, 596, 630] {
-        out.push(at(36, 228, y, 0)); // papan jembatan
-    }
-    for (x, y) in [(348, 196), (382, 210), (414, 194)] {
-        out.push(at(361, x, y, 0));
+        out.push(at(36, 240, y, 0)); // papan jembatan
     }
     out
 }
 fn hall_layout() -> Layout {
     let mut objects = Vec::new();
     let mut blocked = HashSet::new();
+    let walk = hall_walk;
     for y in 0..HEIGHT {
         for x in 0..WIDTH {
-            if hall_walk(x, y) {
+            if walk(x, y) {
                 continue;
             }
             blocked.insert((x, y));
-            let (px, py) = (x * 24 + 12, y * 24 + 23);
-            let pick = (x * 7 + y * 13 + x * y) % 12;
-            let turn = if (x + y) % 2 == 0 { 0 } else { 2 };
-            if hall_walk(x, y + 1) {
-                // tepi utara: tebing putih tinggi di belakang pemain
-                if x % 2 == 0 {
-                    objects.push((if pick % 2 == 0 { 412 } else { 413 }, px, py, turn));
+            let px = x * 24 + 12;
+            if walk(x, y + 1) {
+                // tepi utara: dinding tebing sejajar, dasarnya pas di batas jalan
+                if x % 2 == 0 || !walk(x - 1, y + 1) || !walk(x + 1, y + 1) {
+                    objects.push((398, px, y * 24 + 23, 0));
                 }
-            } else if hall_walk(x, y - 1) {
-                // tepi selatan: batu rendah agar tidak menutupi pemain
-                if x % 2 == 1 {
-                    objects.push((391, px, py - 4, turn));
+            } else if walk(x, y - 1) {
+                // tepi selatan: batu rendah, diturunkan supaya tidak menutupi kaki pemain
+                if x % 3 == 1 {
+                    objects.push((391, px, y * 24 + 52, 0));
                 }
-            } else if hall_walk(x - 1, y) || hall_walk(x + 1, y) {
+            } else if walk(x + 1, y) || walk(x - 1, y) {
+                // tepi samping: tebing digeser keluar dari jalan
                 if y % 2 == 0 {
-                    objects.push((if pick % 2 == 0 { 398 } else { 399 }, px, py + 8, turn));
+                    let edge = if walk(x + 1, y) { (x + 1) * 24 - 28 } else { x * 24 + 28 };
+                    objects.push((398, edge, y * 24 + 47, 0));
                 }
-            } else {
-                // jauh dari jalan: air bertabur teratai, batu, buih, dan semak
-                let img = match pick {
-                    0 if x % 2 == 0 => 401,
-                    1 if y % 2 == 0 => 402,
-                    2 => 383,
-                    3 if x < 9 => 320,
-                    4 if y > 22 => 319,
-                    5 if y % 3 == 0 => 392,
-                    6 if x % 3 == 0 => 87,
-                    7 if y < 4 => 412,
-                    8 if x % 2 == 1 => 408,
-                    _ => continue,
-                };
-                objects.push((img, px, py, turn));
+            } else if (x * 5 + y * 3) % 17 == 0 {
+                objects.push((if x % 2 == 0 { 401 } else { 402 }, px, y * 24 + 23, 0)); // teratai di air terbuka
             }
         }
     }
     // pilar jembatan, pedupaan, bangau, dan tanaman
     for (img, x, y) in [
         (249, 186, 548), (249, 282, 548), (249, 186, 640), (249, 282, 640), (393, 132, 660), (395, 610, 330),
-        (429, 96, 400), (429, 576, 400), (87, 60, 540), (268, 520, 620), (363, 190, 170),
+        (429, 96, 440), (429, 576, 440), (408, 420, 120), (408, 120, 330),
     ] {
         objects.push((img, x, y, 0));
     }
@@ -319,8 +304,7 @@ fn hall_layout() -> Layout {
 fn trail(map: i64) -> Vec<Object> {
     let mut out = Vec::new();
     let paths = match map {
-        HALL => &[(9, 17, 13, 20), (13, 20, 8, 17)][..],
-        OLD_HALL => &[],
+        HALL | OLD_HALL => &[][..],
         _ => TRAILS[map as usize - 1],
     };
     for &(x0, y0, x1, y1) in paths {

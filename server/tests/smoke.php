@@ -196,6 +196,9 @@ check('tarik kembali 1 poin', ($r = $bagi(6, -1))->byte() === 0 && $r->short() =
 $r = call((new Packet(10520))->wByte(2)->wShort(4006)->wShort(4016)->wByte(0));
 file_put_contents(sys_get_temp_dir() . '/pvtk_sprite.bin', $r->encode());
 check('sprite warga dikirim', $r->byte() === 0);
+$r = call((new Packet(10520))->wByte(1)->wShort(4006)->wByte(0));
+$isi = gzdecode(substr($r->encode(), strpos($r->encode(), "\x1f\x8b")));
+check('kakek: gambar buatan sendiri ikut dikirim', $r->byte() === 0 && strpos($isi, "\x89PNG") !== false);
 check('quest tidak bisa diulang', $q(14502, 6, 1)->byte() === 1);
 file_put_contents(sys_get_temp_dir() . '/pvtk_enter.bin', call((new Packet(2))->wInt($actor))->encode());
 
