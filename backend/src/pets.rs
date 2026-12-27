@@ -47,9 +47,9 @@ fn numbers(json: &str) -> Vec<i64> {
 fn write_skill(p: &mut Out, d: &Data, id: i64, level: i64) {
     skills::write_row(p, id, level, &d.petskill[&id], 2); // 2 = dipakai otomatis tiap ronde
 }
-fn write_cost(p: &mut Out, d: &Data, id: i64, level: i64) {
+fn write_cost(p: &mut Out, d: &Data, id: i64, level: i64, job: i64) {
     write_skill(p, d, id, level);
-    p.s(sp(level)).s(0).s(0).i(price(level)).b(0).b(skills::need(&d.petskill[&id], level));
+    p.s(sp(level)).s(0).s(0).i(price(level)).b(job).b(skills::need(&d.petskill[&id], level));
 }
 fn is_han(c: char) -> bool {
     matches!(c as u32, 0x2E80..=0x2FD5 | 0x3005 | 0x3007 | 0x3021..=0x3029 | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF | 0x20000..=0x323AF)
@@ -283,10 +283,10 @@ impl Core<'_> {
         Ok(true)
     }
     /// 14001 untuk pelatih pet.
-    pub fn pet_skill_shop(self, actor: i64) -> Result<Out> {
+    pub fn pet_skill_shop(self, a: &Actor) -> Result<Out> {
         let mut out = Out::new(14001);
         out.s(SKILL_SHOP);
-        let Some(pet) = self.pet(actor, ACTIVE)? else {
+        let Some(pet) = self.pet(a.id, ACTIVE)? else {
             out.b(-1).t("Equip a pet before visiting the trainer");
             return Ok(out);
         };
@@ -294,7 +294,7 @@ impl Core<'_> {
         let list: Vec<i64> = self.data.petskill.iter().filter(|(_, s)| pet.can_learn(self.data, s)).map(|(id, _)| *id).collect();
         out.b(list.len() as i64).b(40);
         for id in list {
-            write_cost(&mut out, self.data, id, MAX_SKILL.min(have.get(&id).unwrap_or(&0) + 1));
+            write_cost(&mut out, self.data, id, MAX_SKILL.min(have.get(&id).unwrap_or(&0) + 1), a.job);
             out.b(MAX_SKILL);
         }
         Ok(out)
@@ -322,7 +322,7 @@ impl Core<'_> {
         let mut out = Out::new(14002);
         out.b(0).i(id).i(points).i(0).i(0).i(money).b((level < MAX_SKILL) as i64);
         if level < MAX_SKILL {
-            write_cost(&mut out, self.data, id, level + 1);
+            write_cost(&mut out, self.data, id, level + 1, a.job);
         }
         out.b(0); // tanpa bonus level
         Ok(out)

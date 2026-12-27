@@ -177,6 +177,8 @@ check('level skill tidak bisa dilompati', $belajar(632, 2)->byte() === 255);
 $r = $belajar(632, 1);
 file_put_contents(sys_get_temp_dir() . '/pvtk_belajar.bin', $r->encode());
 check('belajar Heroic Strike', $r->byte() === 0 && $r->int() === 632 && $r->int() >= 15);
+// byte ketiga dari belakang = kelas skill; harus sama dengan kelas karakter (3), kalau tidak klien menulis "(Overstep rank)"
+check('kelas skill dikirim', ord(substr($r->encode(), -3, 1)) === 3);
 check('biaya skill dipotong', $uang() === $sebelum - 40);
 check('skill level tinggi ditolak', $belajar(628, 1)->byte() === 255);
 // --- poin atribut (karakter sudah naik level lewat quest desa) ---

@@ -145,7 +145,7 @@ impl Game {
             14001 | 14002 => {
                 let (shop, core) = (p.short()?, self.core());
                 match (p.kind, shop == pets::SKILL_SHOP) {
-                    (14001, true) => core.pet_skill_shop(a.id),
+                    (14001, true) => core.pet_skill_shop(&a),
                     (14001, false) => core.skill_shop(&a, shop),
                     (_, true) => core.learn_pet_skill(&a, p.int()?, p.byte()?),
                     (_, false) => core.learn_skill(&a, shop, p.int()?, p.byte()?),

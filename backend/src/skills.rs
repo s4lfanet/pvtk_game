@@ -41,7 +41,7 @@ pub fn write_row(p: &mut Out, id: i64, level: i64, s: &Skill, kind: i64) {
 /// Skill.fromShopBytes
 fn write_cost(p: &mut Out, id: i64, level: i64, s: &Skill) {
     write_row(p, id, level, s, ACTIVE);
-    p.s(sp(level)).s(0).s(0).i(price(level)).b(0).b(need(s, level));
+    p.s(sp(level)).s(0).s(0).i(price(level)).b(s.family).b(need(s, level)); // kelas: beda dengan karakter = "(Overstep rank)"
 }
 
 impl Core<'_> {

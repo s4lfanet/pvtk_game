@@ -69,3 +69,4 @@ CP, quest 222-247 (isi celah Lv 10-14 dan antar dungeon) dan semua angkanya buat
 1.5.0: tampilan panel disusun ulang mengikuti video panel GM kiriman pemilik; aturan desain di `docs/DESIGN.md` (ikuti saat mengubah panel). Ganti password punya halaman sendiri.
 1.5.1: peta Guest Hall dirapikan (jalan batu menggantikan bercak tanah, NPC portal tidak tertutup gapura). Belum dicek di HP.
 1.5.2: auto-track quest 13/16 mengarah ke guru skill sekelas selagi karakter belum punya skill. Belum dicek di HP.
+1.5.3: daftar skill guru mengirim kelas skill (reqJob); sebelumnya 0 sehingga semua skill berlabel "(Overstep rank)". Penyebabnya terbukti dari kode klien (`UIHandler`), tampilannya belum dicek di HP.
