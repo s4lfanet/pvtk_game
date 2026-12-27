@@ -10,6 +10,7 @@ mod items;
 mod mail;
 mod monsters;
 mod net;
+mod online;
 mod packet;
 mod panel;
 mod pets;

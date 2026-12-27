@@ -89,8 +89,11 @@ function call(Packet $p): Packet
 {
     global $s;
     fwrite($s, $p->encode());
-    ['len' => $len, 'type' => $type] = unpack('nlen/ntype', stream_get_contents($s, 4));
-    return new Packet($type, $len > 4 ? stream_get_contents($s, $len - 4) : '');
+    do {
+        ['len' => $len, 'type' => $type] = unpack('nlen/ntype', stream_get_contents($s, 4));
+        $body = $len > 4 ? stream_get_contents($s, $len - 4) : '';
+    } while ($type === 11108); // kiriman hadiah online, bukan balasan
+    return new Packet($type, $body);
 }
 $u = 'adm' . random_int(1000, 999999);
 $r = web('akun', 'POST', ['username' => $u]);

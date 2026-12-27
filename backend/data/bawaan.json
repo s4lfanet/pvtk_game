@@ -3,8 +3,8 @@
   [1, ["Small HP Potion","Restores 100 HP",17,10,49,100,0,99,1]],
   [2, ["Large HP Potion","Restores 300 HP",17,30,49,300,0,99,1]],
   [3, ["MP Potion","Restores 80 MP",17,16,51,80,1,99,1]],
-  [40048, ["Newbie Gift Pack","Open it to get starting supplies.",17,0,100,0,1,1,0,[[1,20],[3,10]]]],
-    [40067, ["Novice Gift Pack","Open it to get more supplies.",17,0,100,0,1,1,0,[[2,10],[3,20]]]],
+  [40048, ["Newbie Gift Pack","Open it to get starting supplies.",7,0,100,0,1,1,0,[[1,20],[3,10]]]],
+    [40067, ["Novice Gift Pack","Open it to get more supplies.",7,0,100,0,1,1,0,[[2,10],[3,20]]]],
     [30100, ["Hawk Egg","Use to hatch a hawk that fights by your side.",7,0,109,1,2,1,0]],
   [30201, ["Hound Egg","Use to hatch a pet.",7,600,109,2,0,1,4]],
   [30202, ["Hunting Cat Egg","Use to hatch a pet.",7,600,109,3,0,1,4]],
@@ -44,8 +44,17 @@
   [30226,["Fire Ape Egg","Use to hatch a pet.",7,6000,109,27,2,1,4]],
   [30227,["Living Sword Egg","Use to hatch a pet.",7,40000,109,28,4,1,4]],
   [30228,["Skull King Egg","Use to hatch a pet.",7,15000,109,29,3,1,4]],
-  [30229,["Black Lamb Egg","Use to hatch a pet.",7,2500,109,30,1,1,4]]
- ],
+  [30229,["Black Lamb Egg","Use to hatch a pet.",7,2500,109,30,1,1,4]],
+    [40101, ["Pagoda Chest 1F","Reward from floor 1 of the Demon Pagoda.",28,0,100,0,2,1,0,[[1,20],[3,20]]]],
+    [40102, ["Pagoda Chest 2F","Reward from floor 2 of the Demon Pagoda.",28,0,100,0,2,1,0,[[2,10],[3,30]]]],
+    [40103, ["Pagoda Chest 3F","Reward from floor 3 of the Demon Pagoda.",28,0,100,0,2,1,0,[[2,20],[3,40]]]],
+    [40104, ["Pagoda Chest 4F","Reward from floor 4 of the Demon Pagoda.",28,0,100,0,2,1,0,[[2,30],[3,50]]]],
+    [40105, ["Pagoda Chest 5F","Reward from floor 5 of the Demon Pagoda.",28,0,100,0,2,1,0,[[2,50],[3,80]]]],
+    [40106, ["Online Gift I","Stay online 10 minutes to receive this.",7,0,100,0,2,1,0,[[1,10]]]],
+    [40107, ["Online Gift II","Stay online 20 minutes to receive this.",7,0,100,0,2,1,0,[[3,10]]]],
+    [40108, ["Online Gift III","Stay online 30 minutes to receive this.",7,0,100,0,2,1,0,[[2,5]]]],
+    [40109, ["Online Gift IV","Stay online 60 minutes to receive this.",7,0,100,0,2,1,0,[[2,10],[3,20]]]]
+  ],
  "equip": [
   [2101, ["Yunqing Armor",1,5,0,1,114,1,0,0,53,64,50,11,20,13,14,6025,23]],
   [2103, ["Cloud-Treader Armor",1,10,0,1,384,1,0,0,107,128,100,11,40,13,29,6033,23]],
@@ -838,7 +847,13 @@
 [247,
 ["Bounty: Black Fiend Commander",28,28,"Defeat 12 Black Fiend Commander.","The mercenaries pay well for this hunt in Black Moon Tower. Defeat 12 of them: Black Fiend Commander.","Good work! Here is your share.",67300,3480,
 [[153,"Black Fiend Commander",12]],0,0,0,
-[],58]]],
+[],58]],
+    [35, ["Pagoda Trial 1F",9,9,"Defeat the Demon Cult Master on floor 1.","Fiends stir in the Demon Pagoda. Ask the City Guard to send you to floor 1 and defeat the Demon Cult Master.","The seal holds on this floor. Take this chest.",600,200,[[79,"Demon Cult Master",1]],40101,0,0,[],9]],
+    [36, ["Pagoda Trial 2F",9,9,"Defeat the Elite Blade Spearman on floor 2.","Fiends stir in the Demon Pagoda. Ask the City Guard to send you to floor 2 and defeat the Elite Blade Spearman.","The seal holds on this floor. Take this chest.",2000,400,[[85,"Elite Blade Spearman",1]],40102,35,0,[],15]],
+    [37, ["Pagoda Trial 3F",9,9,"Defeat the Skeleton King on floor 3.","Fiends stir in the Demon Pagoda. Ask the City Guard to send you to floor 3 and defeat the Skeleton King.","The seal holds on this floor. Take this chest.",5000,800,[[92,"Skeleton King",1]],40103,36,0,[],20]],
+    [38, ["Pagoda Trial 4F",9,9,"Defeat the Nightmare on floor 4.","Fiends stir in the Demon Pagoda. Ask the City Guard to send you to floor 4 and defeat the Nightmare.","The seal holds on this floor. Take this chest.",12000,1500,[[108,"Nightmare",1]],40104,37,0,[],30]],
+    [39, ["Pagoda Trial 5F",9,9,"Defeat the Rider General on floor 5.","Fiends stir in the Demon Pagoda. Ask the City Guard to send you to floor 5 and defeat the Rider General.","The seal holds on this floor. Take this chest.",25000,3000,[[136,"Rider General",1]],40105,38,0,[],40]]
+  ],
  "skill": [
   [301, ["Sword Mastery","Boosts pierce attack.",1,29,4,2,null,1]],
   [302, ["Purple Lightning Art","Boosts AGI.",1,5,2,2,null,1]],
@@ -924,8 +939,12 @@
   [107, ["Ancient Forest",45,1,0,5,1,[[144,13,30],[140,7,11],[141,19,13],[143,15,18],[140,8,23],[141,17,25],[143,20,9],[140,6,16],[141,17,18],[143,22,19],[140,5,21],[141,9,28],[143,22,25]]]],
   [108, ["Black Moon Tower",50,1,0,4,1,[[156,13,30],[150,9,11],[151,18,11],[152,13,16],[153,9,24],[150,18,24],[151,6,14],[152,21,14],[154,13,26],[150,9,29],[151,18,29],[152,22,12],[155,13,20]]]],
   [110, ["Land of the Dead",9,0,0,2,1,[[74,13,32],[70,7,9],[71,19,9],[70,9,15],[71,18,17],[72,5,19],[70,23,12],[71,6,32],[73,13,26],[70,17,23],[71,4,12]]]],
-  [111, ["Demon Pagoda",9,0,0,4,1,[[79,13,30],[75,9,11],[76,18,11],[78,13,16],[75,9,24],[76,18,24],[78,6,14],[75,21,14],[77,13,26],[76,9,29],[78,18,29],[75,22,12],[76,13,20]]]]
- ],
+  [111, ["Demon Pagoda",9,0,0,4,1,[[79,13,30],[75,9,11],[76,18,11],[78,13,16],[75,9,24],[76,18,24],[78,6,14],[75,21,14],[77,13,26],[76,9,29],[78,18,29],[75,22,12],[76,13,20]]]],
+    [112, ["Demon Pagoda 2F",15,0,0,4,1,[[85,13,30],[82,9,11],[83,18,11],[82,13,16],[83,9,24],[82,18,24],[83,6,14],[82,21,14],[83,13,26],[82,9,29],[83,18,29],[82,22,12],[83,13,20]]]],
+    [113, ["Demon Pagoda 3F",20,0,0,4,1,[[92,13,30],[87,9,11],[88,18,11],[87,13,16],[88,9,24],[87,18,24],[88,6,14],[87,21,14],[88,13,26],[87,9,29],[88,18,29],[87,22,12],[88,13,20]]]],
+    [114, ["Demon Pagoda 4F",30,0,0,4,1,[[108,13,30],[110,9,11],[111,18,11],[112,13,16],[110,9,24],[111,18,24],[112,6,14],[110,21,14],[111,13,26],[112,9,29],[110,18,29],[111,22,12],[112,13,20]]]],
+    [115, ["Demon Pagoda 5F",40,0,0,4,1,[[136,13,30],[130,9,11],[131,18,11],[130,13,16],[131,9,24],[130,18,24],[131,6,14],[130,21,14],[131,13,26],[130,9,29],[131,18,29],[130,22,12],[131,13,20]]]]
+  ],
  "pet": [
   [1, ["War Eagle",4,7,2,9,0,10,10,14,6,8,2,2,3,1,1,[5000,5102]]],
   [2, ["Hound",1,7,0,8,0,12,10,9,5,6,2,2,2,1,1,[5301]]],

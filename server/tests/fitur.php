@@ -158,6 +158,11 @@ $db->exec("INSERT INTO items(actor_id,slot,item_id,qty) VALUES($idA,80,40048,1)"
 $r = ask($a, (new Packet(12001))->wByte(4)->wByte(3)->wShort(80)->wByte(0), 12001);
 check('buka peti: dua barang baru', $r->byte() === 4 && $r->byte() === 0 && $r->byte() === 2 && $r->byte() === 1 && $r->byte() === 20);
 check('peti habis, isinya masuk tas', $one("SELECT COUNT(*) FROM items WHERE actor_id=$idA AND item_id=40048") === 0 && $one("SELECT SUM(qty) FROM items WHERE actor_id=$idA AND item_id=3") >= 10);
+// --- hadiah waktu online ---
+check('hadiah online belum waktunya', ($r = ask($a, new Packet(11109), 11109))->byte() === 1 && $r->long() > 500000);
+$db->exec("UPDATE online_gifts SET since=0 WHERE actor_id=$idA");
+$r = ask($a, new Packet(11109), 11109);
+check('hadiah online pertama masuk tas', $r->byte() === 0 && $r->byte() === 1 && $one("SELECT COUNT(*) FROM items WHERE actor_id=$idA AND item_id=40106") === 1 && $one("SELECT stage FROM online_gifts WHERE actor_id=$idA") === 1);
 $r = ask($a, (new Packet(3))->wByte(1), 3);
 check('keluar ke daftar karakter', $r->byte() === 1 && $r->byte() === 0 && ask($a, new Packet(10001), 10001)->byte() === 1);
 check('teman kini offline', ($r = ask($b, (new Packet(13532))->wInt($idA), 13532))->byte() === 0);

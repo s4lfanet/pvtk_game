@@ -12,7 +12,7 @@ function call(Packet $p): Packet
     fwrite($s, $p->encode());
     do {
         $r = baca();
-    } while ($r->type === 12049); // kiriman CP, bukan balasan
+    } while (in_array($r->type, [12049, 11108], true)); // kiriman CP dan hadiah online, bukan balasan
     return $r;
 }
 function baca(): Packet

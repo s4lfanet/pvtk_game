@@ -25,6 +25,7 @@ pub fn open(path: &str) -> Result<Connection> {
         CREATE INDEX IF NOT EXISTS mails_actor ON mails(actor_id);
         CREATE INDEX IF NOT EXISTS mails_sender ON mails(sender);
         CREATE TABLE IF NOT EXISTS relations(actor_id INTEGER, other INTEGER, kind INTEGER, PRIMARY KEY(actor_id, other));
+        CREATE TABLE IF NOT EXISTS online_gifts(actor_id INTEGER PRIMARY KEY, stage INTEGER, since INTEGER, day TEXT);
         CREATE TABLE IF NOT EXISTS dungeon_runs(actor_id INTEGER, map INTEGER, day TEXT, runs INTEGER, PRIMARY KEY(actor_id, map));",
     )?;
     // kolom yang ditambahkan belakangan
@@ -87,7 +88,7 @@ fn english_pet_names(db: &Connection) -> Result<()> {
     Ok(())
 }
 /// Tabel milik karakter.
-const OWNED: [&str; 7] = ["items", "quests", "skills", "pets", "dungeon_runs", "mails", "relations"];
+const OWNED: [&str; 8] = ["online_gifts", "items", "quests", "skills", "pets", "dungeon_runs", "mails", "relations"];
 
 pub fn list<T, P: Params>(db: &Connection, sql: &str, args: P, map: impl FnMut(&Row) -> rusqlite::Result<T>) -> Result<Vec<T>> {
     Ok(db.prepare_cached(sql)?.query_map(args, map)?.collect::<rusqlite::Result<_>>()?)

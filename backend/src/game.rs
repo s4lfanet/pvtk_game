@@ -108,7 +108,7 @@ impl Game {
             12502 => return self.battle_end(p, c),
             _ => {}
         }
-        const IN_WORLD: [u16; 47] = [11004, 10503, 12501, 12001, 14501, 14502, 14503, 14504, 10506, 10518, 11003, 14001, 14002, 15502, 15511, 12022, 14004, 14005, 12003, 12004, 12005,
+        const IN_WORLD: [u16; 48] = [11109, 11004, 10503, 12501, 12001, 14501, 14502, 14503, 14504, 10506, 10518, 11003, 14001, 14002, 15502, 15511, 12022, 14004, 14005, 12003, 12004, 12005,
             12006, 10504, 10505, 13509, 11006, 11007, 11008, 11009, 11011, 11012, 11013, 11031, 11034, 13529, 13530, 13531, 13532, 15512, 13541, 13542, 13543, 12017,
             12018, 14003, 14006, 16005];
         if !IN_WORLD.contains(&p.kind) {
@@ -119,6 +119,7 @@ impl Game {
         let a = Actor::load(&self.db, actor)?.ok_or_else(|| anyhow!("karakter {actor} hilang"))?;
         let reply = match p.kind {
             10503 => self.world_data(p, &a, c),
+            11109 => self.core().claim_online(&a).map(Some),
             12501 => {
                 c.battle = Some(Instant::now());
                 Ok(None)
@@ -256,6 +257,7 @@ impl Game {
         self.core().write_bag(&mut out, id)?;
         self.core().write_learned(&mut out, id)?;
         world::write(&mut out, &self.data, a.map);
+        c.link.send(&self.core().enter_online(id)?);
         Ok(out)
     }
 
