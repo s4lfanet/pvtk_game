@@ -133,7 +133,10 @@ impl Game {
             }
             12001 => self.bag(p, &a, c),
             14501 => self.core().quest_offers(&a, p.short()?).map(Some),
-            14502 => self.core().accept_quest(&a, p.short()?, p.short()?).map(Some),
+            14502 => {
+                let (npc, id) = (p.short()?, p.short()?);
+                self.accept_quest(&a, c, npc, id)
+            }
             14503 => {
                 let (npc, id) = (p.short()?, p.short()?);
                 self.core().submit_quest(&a, npc, id, p.int().unwrap_or(-1)).map(Some)
@@ -359,6 +362,19 @@ impl Game {
         if let Some(link) = self.social.link(actor) {
             link.send(out);
         }
+    }
+    /// Terima quest (14502). Bila penerimanya di peta lain, karakter langsung dijalankan ke sana.
+    fn accept_quest(&mut self, a: &Actor, c: &mut Conn, npc: i64, id: i64) -> Reply {
+        let away = self.data.quest.get(&id).is_some_and(|q| q.hunts.is_empty() && self.data.npc.get(&q.target).is_some_and(|n| n.map != a.map));
+        let reply = self.core().accept_quest(a, npc, id)?;
+        // hanya bila quest benar-benar tercatat; jalan dikirim sesudah balasan
+        let taken = db::number(&self.db, "SELECT COUNT(*) FROM quests WHERE actor_id=? AND quest_id=? AND done=0", [a.id, id])? > 0;
+        if away && taken && let Some(walk) = self.core().walk_to_turn_in(a, id)? {
+            c.link.send(&reply);
+            c.link.send(&walk);
+            return Ok(None);
+        }
+        Ok(Some(reply))
     }
     /// Pindah peta lewat portal (10506). Posisi tiba ditentukan server.
     fn jump_map(&mut self, p: &mut In, a: &Actor, c: &Conn) -> Reply {

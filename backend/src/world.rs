@@ -18,7 +18,7 @@ const RIVER_ROW: i64 = 19; // sungai di bawah jembatan batu Shenjian Guangchang
 const FENCE_ROW: i64 = 21; // sungai pemisah desa dan lapangan (dua baris)
 
 /// Indeks => ID gambar di /map/1.pd (ada di dalam APK).
-const IMAGES: [i64; 53] = [444, 162, 417, 380, 47, 705, 804, 1231, 1232, 87, 268, 24, 890, 1105, 1110, 72, 332, 334, 85, 23, 6, 267, 3, 4, 73, 19, 391, 392, 398, 399, 412, 413, 411, 429, 401, 402, 403, 408, 425, 549, 551, 328, 329, 420, 422, 512, 393, 395, 363, 365, 390, 36, 249];
+const IMAGES: [i64; 58] = [444, 162, 417, 380, 47, 705, 804, 1231, 1232, 87, 268, 24, 890, 1105, 1110, 72, 332, 334, 85, 23, 6, 267, 3, 4, 73, 19, 391, 392, 398, 399, 412, 413, 411, 429, 401, 402, 403, 408, 425, 549, 551, 328, 329, 420, 422, 512, 393, 395, 363, 365, 390, 36, 249, 178, 25, 62, 364, 366];
 // [ID gambar, x tengah, baris bawah, jumlah tile terhalang (lebar)]
 /// Urut menurut peta 1-5.
 const OBJECTS: [&[(i64, i64, i64, i64)]; 5] = [
@@ -241,15 +241,19 @@ const HALL_STONE: [(i64, i64, i64, i64); 3] = [(18, 24, 4, 9), (14, 17, 7, 8), (
 fn hall_walk(x: i64, y: i64) -> bool {
     HALL_WALK.iter().any(|&(x0, x1, y0, y1)| (x0..=x1).contains(&x) && (y0..=y1).contains(&y))
 }
-/// Gambar rata di atas tanah: tangga dan jembatan.
+/// Gambar rata di atas tanah: pelataran bundar, tangga, dan papan jembatan.
 fn hall_ground() -> Vec<Object> {
-    let at = |img, x: i64, y: i64, turn| (img, x, y, turn);
     let mut out = Vec::new();
-    for y in [320, 355, 390] {
-        out.push(at(390, 288, y, 0)); // tangga
+    for (x, y) in [(516, 156), (216, 668)] { // lingkaran batu berukir: seperempat gambar, dicerminkan
+        for (dx, dy, turn) in [(35, 0, 0), (-35, 0, 2), (35, 37, 1), (-35, 37, 3)] {
+            out.push((178, x + dx, y + dy, turn));
+        }
     }
-    for y in [560, 596, 630] {
-        out.push(at(36, 240, y, 0)); // papan jembatan
+    for y in [320, 355, 390] {
+        out.push((390, 288, y, 0)); // tangga
+    }
+    for y in [552, 570, 588, 606, 624, 642] {
+        out.push((25, 240, y, 0)); // papan jembatan
     }
     out
 }
@@ -257,44 +261,55 @@ fn hall_layout() -> Layout {
     let mut objects = Vec::new();
     let mut blocked = HashSet::new();
     let walk = hall_walk;
+    // angka acak tetap: peta harus sama setiap kali dibuat
+    let noise = |x: i64, y: i64, salt: i64| (x * 73 + y * 151 + salt * 37 + x * y * 11).rem_euclid(101);
+    const ROCKS: [i64; 7] = [412, 413, 399, 363, 364, 398, 366];
+    let rock = |x: i64, y: i64| ROCKS[(noise(x, y, 1) % ROCKS.len() as i64) as usize];
     for y in 0..HEIGHT {
         for x in 0..WIDTH {
             if walk(x, y) {
                 continue;
             }
             blocked.insert((x, y));
-            let px = x * 24 + 12;
+            let (px, turn) = (x * 24 + 12 + noise(x, y, 2) % 9 - 4, noise(x, y, 3) % 2 * 2);
+            // ada jalan di atasnya: batu tinggi di sini akan menutupi pemain
+            let below = (1..=3).any(|d| walk(x, y - d));
             if walk(x, y + 1) {
-                // tepi utara: dinding tebing sejajar, dasarnya pas di batas jalan
-                if x % 2 == 0 || !walk(x - 1, y + 1) || !walk(x + 1, y + 1) {
-                    objects.push((398, px, y * 24 + 23, 0));
+                // tepi utara: gugusan batu tak rata, dasarnya pas di batas jalan
+                let img = if below { if x % 2 == 0 { 366 } else { 411 } } else { rock(x, y) };
+                objects.push((img, px, y * 24 + 23 - noise(x, y, 4) % 7, turn));
+                if noise(x, y, 5) % 4 == 0 {
+                    objects.push((429, px, y * 24 + 30, turn));
                 }
             } else if walk(x, y - 1) {
                 // tepi selatan: batu rendah, diturunkan supaya tidak menutupi kaki pemain
-                if x % 3 == 1 {
-                    objects.push((391, px, y * 24 + 52, 0));
+                if x % 2 == 0 {
+                    objects.push((if noise(x, y, 6) % 2 == 0 { 391 } else { 411 }, px, y * 24 + 46 + noise(x, y, 4) % 8, turn));
                 }
             } else if walk(x + 1, y) || walk(x - 1, y) {
                 // tepi samping: tebing digeser keluar dari jalan
-                if y % 2 == 0 {
-                    let edge = if walk(x + 1, y) { (x + 1) * 24 - 28 } else { x * 24 + 28 };
-                    objects.push((398, edge, y * 24 + 47, 0));
+                let edge = if walk(x + 1, y) { (x + 1) * 24 - 30 } else { x * 24 + 30 };
+                objects.push((rock(x, y), edge, y * 24 + 30 + noise(x, y, 4) % 9, turn));
+            } else if !below && (-2..=2).any(|d| walk(x + d, y) || walk(x, y + d)) {
+                // lapisan kedua tebing
+                if noise(x, y, 7) % 3 == 0 {
+                    objects.push((rock(x, y), px, y * 24 + 23, turn));
                 }
-            } else if (x * 5 + y * 3) % 17 == 0 {
+            } else if noise(x, y, 8) % 13 == 0 {
                 objects.push((if x % 2 == 0 { 401 } else { 402 }, px, y * 24 + 23, 0)); // teratai di air terbuka
             }
         }
     }
-    // pilar jembatan, pedupaan, bangau, dan tanaman
+    // tiang jembatan, pedupaan, bangau, dan tanaman
     for (img, x, y) in [
-        (249, 186, 548), (249, 282, 548), (249, 186, 640), (249, 282, 640), (393, 132, 660), (395, 610, 330),
-        (429, 96, 440), (429, 576, 440), (408, 420, 120), (408, 120, 330),
+        (62, 194, 552), (62, 286, 552), (62, 194, 600), (62, 286, 600), (62, 194, 648), (62, 286, 648), (393, 132, 660),
+        (395, 610, 330), (429, 96, 440), (429, 576, 440), (408, 420, 120), (408, 120, 330),
     ] {
         objects.push((img, x, y, 0));
     }
     for (img, x, y) in [
         (332, 6, 18), (334, 20, 19), (328, 16, 16), (329, 5, 20), (549, 9, 9), (551, 12, 17), (420, 15, 19), (422, 11, 31),
-        (332, 17, 29), (334, 9, 7),
+        (332, 17, 29), (334, 9, 7), (420, 6, 17), (422, 21, 17), (549, 4, 28), (551, 19, 30), (420, 22, 5), (422, 13, 8),
     ] {
         objects.push((img, x * 24, y * 24 + 12, 0));
     }

@@ -50,7 +50,7 @@ pub fn open(path: &str) -> Result<Connection> {
     // quest 248 disisipkan antara quest 1 dan 2: karakter yang sudah melewatinya dianggap selesai
     run(&db, "INSERT OR IGNORE INTO quests(actor_id, quest_id, done) SELECT actor_id, 248, 1 FROM quests WHERE quest_id=2", [])?;
     // sama untuk quest sisipan 1.10.0: (quest baru, quest lama penanda sudah terlewati)
-    for (new, passed) in [(252, 6), (249, 15), (250, 19), (251, 19)] {
+    for (new, passed) in [(252, 6), (249, 15), (250, 19), (251, 19), (253, 14)] {
         run(&db, "INSERT OR IGNORE INTO quests(actor_id, quest_id, done) SELECT actor_id, ?, 1 FROM quests WHERE quest_id=?", [new, passed])?;
     }
     Ok(db)

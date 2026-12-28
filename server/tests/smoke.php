@@ -12,7 +12,7 @@ function call(Packet $p): Packet
     fwrite($s, $p->encode());
     do {
         $r = baca();
-    } while (in_array($r->type, [12049, 11108], true)); // kiriman CP dan hadiah online, bukan balasan
+    } while (in_array($r->type, [12049, 11108, 10527], true)); // kiriman CP, hadiah online, dan jalan otomatis, bukan balasan
     return $r;
 }
 function baca(): Packet
@@ -204,6 +204,7 @@ file_put_contents(sys_get_temp_dir() . '/pvtk_enter.bin', call((new Packet(2))->
 
 // --- Cổng Làng: portal, auto-track lintas peta, quest lanjutan ---
 check('ambil quest 7', $q(14502, 6, 7)->byte() === 0);
+check('quest beda peta: karakter langsung dijalankan', baca()->type === 10527);
 $r = call((new Packet(10518))->wByte(2)->wShort(7));
 check('auto-track lewat portal', $r->byte() === 0 && $r->byte() === 1 && $r->byte() === 4 && $r->byte() === 31
     && $r->short() === 2 && $r->byte() === 14 && $r->byte() === 6 && $r->byte() === 13 && $r->byte() === 23);
@@ -442,7 +443,10 @@ check('peta awal Timur: Desa', (int)$dbh->query("SELECT map FROM actors WHERE id
 $desa($rantai, 'Timur desa:');
 $senjata = static fn() => (int)$sql->query("SELECT COUNT(*) FROM items WHERE actor_id=$actor AND item_id IN (45101,20005,20400)")->fetchColumn();
 check('Timur: satu senjata dari quest desa', $senjata() === 1);
+check('Timur: ambil quest penghubung', $q(14502, 6, 253)->byte() === 0);
+check('quest beda peta: karakter langsung dijalankan', baca()->type === 10527);
 check('Timur: portal ke Shushan', $lompat(3)->byte() === 0);
+check('Timur: lapor ke Guest Hall', $q(14503, 31, 253)->byte() === 0);
 $o = call((new Packet(14501))->wShort(31)->wByte(0)->wByte(0));
 check('Greeter menawarkan quest sambutan', $o->byte() >= 1);
 check('guru Hero ada di Shushan', ($r = call((new Packet(14001))->wShort(1)))->short() === 1 && $r->byte() > 0);
