@@ -898,10 +898,6 @@ impl Game {
         db::run(&self.db, "INSERT INTO actors(id,account_id,name,sex,race,job,icon1,icon2,icon3,money) VALUES((SELECT MAX(1000,COALESCE(MAX(id),0))+1 FROM actors),?,?,?,?,?,?,?,?,50)", (account, name, sex, race, job, i1, i2, i3))?;
         let a = Actor::load(&self.db, self.db.last_insert_rowid())?.ok_or_else(|| anyhow!("karakter baru hilang"))?;
         db::run(&self.db, "UPDATE actors SET armed=1 WHERE id=?", [a.id])?; // senjata pertama datang dari quest, bukan otomatis
-        if a.east() { // Timur lahir di Shushan (Guest Hall)
-            let (x, y) = world::entry(&self.data, world::HALL);
-            db::run(&self.db, "UPDATE actors SET map=?, gx=?, gy=? WHERE id=?", [world::HALL, x, y, a.id])?;
-        }
         // paket pemain baru lewat surat (isi buatan sendiri)
         let body = "Welcome! Take these supplies for your journey.".into();
         mail::deliver(&self.db, a.id, &mail::gift(body, 500, vec![(40048, 1)]))?;

@@ -123,7 +123,7 @@ $siapkan = static function (int $quest) use ($s, $sql): void {
 $q = static fn(int $t, int $npc, int $id) => $t === 14503
     ? call((new Packet($t))->wShort($npc)->wShort($id)->wInt([15 => 2101, 18 => 2125, 19 => 20303, 27 => 2109][$id] ?? -1))
     : call((new Packet($t))->wShort($npc)->wShort($id));
-$rantai = [[1, 6, 7, 0, 0], [2, 7, 13, 0, 0], [3, 13, 13, 11, 1], [4, 13, 8, 0, 0], [5, 8, 8, 12, 1], [6, 8, 10, 0, 0], [13, 10, 6, 0, 0]];
+$rantai = [[1, 6, 7, 0, 0], [248, 7, 7, 0, 0], [2, 7, 13, 0, 0], [3, 13, 13, 11, 1], [4, 13, 8, 0, 0], [5, 8, 8, 12, 1], [252, 8, 37, 0, 0], [6, 37, 10, 0, 0], [13, 10, 6, 0, 0]];
 $desa = static function (array $steps, string $label) use ($q, $s, $report): void {
     foreach ($steps as [$id, $from, $to, $group, $need]) {
         check("$label ambil quest $id", $q(14502, $from, $id)->byte() === 0);
@@ -163,7 +163,7 @@ file_put_contents(sys_get_temp_dir() . '/pvtk_quest.bin', $offer->encode());
 check('Trưởng Thôn menawarkan 2 quest', $offer->byte() === 2);
 check('quest berantai tidak bisa dilompati', $q(14502, 7, 2)->byte() === 1);
 $r = $q(14502, 6, 1);
-check('tanda NPC dikirim setelah ambil', $r->byte() === 0 && $r->byte() === 17);
+check('tanda NPC dikirim setelah ambil', $r->byte() === 0 && $r->byte() === 18);
 check('batalkan quest', call((new Packet(14504))->wShort(1))->byte() === 0);
 $desa($rantai, 'desa:');
 
@@ -427,7 +427,7 @@ $d = call((new Packet(10503))->wShort(1)->wByte(0)->wInt(15360)->wByte(0)->wByte
 file_put_contents(sys_get_temp_dir() . '/pvtk_world.bin', $d->encode());
 check('pulang ke desa', call((new Packet(10506))->wShort(1)->wByte(0)->wByte(0)->wInt(64))->byte() === 0);
 
-// --- faksi Timur: mulai langsung di Shushan ---
+// --- faksi Timur: mulai di Desa, lanjut ke Shushan ---
 check('buat karakter Timur', call((new Packet(10002))->wByte(0)->wByte(0)->wByte(1)->wInt(1)->wInt(2)->wInt(3)->wStr("E$u")->wStr('dev'))->byte() === 0);
 $hapusSurat();
 $r = call(new Packet(10001));
@@ -438,22 +438,17 @@ $actor = (int)$dbh->query("SELECT id FROM actors WHERE name='E$u'")->fetchColumn
 $w = call((new Packet(2))->wInt($actor));
 file_put_contents(sys_get_temp_dir() . '/pvtk_timur.bin', $w->encode());
 check('karakter Timur masuk dunia', $w->byte() === 0);
-check('peta awal Timur: Shushan', (int)$dbh->query("SELECT map FROM actors WHERE id=$actor")->fetchColumn() === 3);
-check('Timur tidak bisa ambil quest desa', $q(14502, 6, 1)->byte() === 1);
+check('peta awal Timur: Desa', (int)$dbh->query("SELECT map FROM actors WHERE id=$actor")->fetchColumn() === 1);
+$desa($rantai, 'Timur desa:');
+$senjata = static fn() => (int)$sql->query("SELECT COUNT(*) FROM items WHERE actor_id=$actor AND item_id IN (45101,20005,20400)")->fetchColumn();
+check('Timur: satu senjata dari quest desa', $senjata() === 1);
+check('Timur: portal ke Shushan', $lompat(3)->byte() === 0);
 $o = call((new Packet(14501))->wShort(31)->wByte(0)->wByte(0));
 check('Greeter menawarkan quest sambutan', $o->byte() >= 1);
 check('guru Hero ada di Shushan', ($r = call((new Packet(14001))->wShort(1)))->short() === 1 && $r->byte() > 0);
 check('Timur tidak bisa ke Cổng Làng', call((new Packet(10506))->wShort(2)->wByte(0)->wByte(0)->wInt(64))->byte() !== 0);
-foreach ([[14, 31, 30, 0, 0], [15, 30, 30, 7, 2], [16, 30, 31, 0, 0], [17, 31, 32, 8, 2], [18, 32, 33, 9, 2], [19, 33, 30, 10, 1]] as [$id, $from, $to, $group, $need]) {
+foreach ([[14, 31, 31, 0, 0], [249, 31, 30, 0, 0], [15, 30, 30, 7, 2], [16, 30, 30, 0, 0], [18, 30, 30, 9, 2], [250, 30, 30, 0, 0], [251, 30, 30, 0, 0], [19, 30, 30, 10, 1]] as [$id, $from, $to, $group, $need]) {
     check("Timur: ambil quest $id", $q(14502, $from, $id)->byte() === 0);
-    $siapkan($id);
-    if ($id === 16) {
-        check('Timur: belum belajar skill, ditolak', $q(14503, $to, $id)->byte() === 1);
-        $kelas = (int)$dbh->query("SELECT job FROM actors WHERE id=$actor")->fetchColumn();
-        $r = call((new Packet(10518))->wByte(2)->wShort($id));
-        check('Timur: auto-track ke guru skill', $r->byte() === 0 && $r->byte() === 0 && $r->byte() === ($kelas === 1 ? 7 : 16) && $r->byte() === 16);
-        $sql->exec("INSERT INTO skills VALUES($actor,1,1)");
-    }
     for ($i = 0; $group && $i < $need; $i++) {
         fwrite($s, (new Packet(12501))->encode());
         usleep(1050000);
@@ -464,6 +459,9 @@ foreach ([[14, 31, 30, 0, 0], [15, 30, 30, 7, 2], [16, 30, 31, 0, 0], [17, 31, 3
         check('Timur: hadiah di luar daftar ditolak', call((new Packet(14503))->wShort($to)->wShort($id)->wInt(20303))->byte() === 1);
     }
     check("Timur: selesai quest $id", $q(14503, $to, $id)->byte() === 0);
+    if ($id === 14) {
+        check('Timur: quest 14 tidak memberi senjata kedua', $senjata() === 1);
+    }
 }
 foreach ([[26, 30, 50, []], [27, 50, 50, [[40, 5]]], [28, 50, 51, [[41, 5]]], [29, 51, 51, [[42, 5], [43, 5]]], [30, 51, 51, [[44, 1]]],
     [31, 51, 50, [[45, 5], [46, 5], [47, 1]]], [32, 50, 50, [[48, 5]]], [33, 50, 50, [[49, 3]]], [34, 50, 50, [[50, 7]]]] as [$id, $from, $to, $hunts]) {

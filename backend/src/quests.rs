@@ -14,18 +14,17 @@ const GUIDE_MISSION: i64 = 8192;
 struct Progress { done: bool, kills: [i64; 3] }
 type State = IndexMap<i64, Progress>;
 
-/// Tutorial (buatan sendiri, Barat | Timur): hadiah senjata, lalu wajib memakainya, lalu wajib belajar 1 skill.
+/// Tutorial (buatan sendiri): hadiah senjata, lalu wajib memakainya; di Desa wajib belajar 1 skill.
+/// Quest 14 tidak memberi senjata bila karakter sudah menerimanya di Desa (quest 2).
 const WEAPON_GIFT: [i64; 2] = [2, 14]; // teks asli: perlengkapan diambil lagi dari Donghai
 const NEEDS_WEAPON: [i64; 2] = [3, 15];
-const NEEDS_SKILL: [i64; 2] = [13, 16];
+const NEEDS_SKILL: [i64; 1] = [13];
 /// Hanya quest ini yang ditemani NPC (Barat: 10, 22, 25; Timur: 15, 19). Pilihan sendiri berdasar teks asli.
 const HELPED_QUESTS: [i64; 5] = [10, 22, 25, 15, 19];
 /// Mulai level ini tidak ada lagi pembantu.
 const HELP_BELOW_LEVEL: i64 = 10;
-/// Quest pertama: Barat di Desa (1), Timur di Shushan (14).
-fn first_quest(east: bool) -> i64 {
-    if east { 14 } else { 1 }
-}
+/// Quest pertama untuk kedua faksi (di Desa).
+const FIRST_QUEST: i64 = 1;
 fn open_to(q: &Quest, east: bool) -> bool {
     q.faction != if east { 1 } else { 2 }
 }
@@ -49,9 +48,11 @@ impl Core<'_> {
         Ok(rows.into_iter().filter(|(id, _)| self.data.quest.get(id).is_some_and(|q| open_to(q, a.east()))).collect())
     }
     /// ID semua barang hadiah quest untuk kelas ini.
-    fn quest_gifts(self, id: i64, q: &Quest, job: i64) -> Vec<i64> {
-        let weapon = if WEAPON_GIFT.contains(&id) { gear::class_weapon(job) } else { 0 };
-        [weapon, q.item].iter().chain(&q.gear).copied().filter(|g| *g != 0 && self.data.goods.contains_key(g) && self.data.equip.get(g).is_none_or(|e| gear::fits(e, job))).collect()
+    fn quest_gifts(self, id: i64, q: &Quest, a: &Actor) -> Result<Vec<i64>> {
+        let job = a.job;
+        let given = id == 14 && self.quest_state(a)?.get(&2).is_some_and(|s| s.done);
+        let weapon = if WEAPON_GIFT.contains(&id) && !given { gear::class_weapon(job) } else { 0 };
+        Ok([weapon, q.item].iter().chain(&q.gear).copied().filter(|g| *g != 0 && self.data.goods.contains_key(g) && self.data.equip.get(g).is_none_or(|e| gear::fits(e, job))).collect())
     }
     /// ID NPC => tanda (0 = tanpa tanda), urut menurut daftar NPC.
     fn signs(self, a: &Actor) -> Result<IndexMap<i64, i64>> {
@@ -77,7 +78,7 @@ impl Core<'_> {
     }
     /// Karakter baru: tutorial klien aktif sampai quest pertama diambil.
     pub fn is_newbie(self, a: &Actor) -> Result<bool> {
-        Ok(!self.quest_state(a)?.contains_key(&first_quest(a.east())))
+        Ok(self.quest_state(a)?.is_empty())
     }
     pub fn write_signs(self, p: &mut Out, a: &Actor) -> Result<()> {
         let signs = self.signs(a)?;
@@ -89,13 +90,13 @@ impl Core<'_> {
     }
 
     /// Format Mission.fromBytes.
-    fn quest_bytes(self, id: i64, q: &Quest, a: &Actor, kills: [i64; 3]) -> Vec<u8> {
+    fn quest_bytes(self, id: i64, q: &Quest, a: &Actor, kills: [i64; 3]) -> Result<Vec<u8>> {
         let (map, x, y) = self.data.npc.get(&q.target).map_or((1, 0, 0), |n| (n.map, n.x, n.y));
         let mut b = Out::default();
-        b.s(id).utf(&q.title).b(1).utf(&q.summary).utf(&q.offer).s(SHOW_GUIDE | if id == first_quest(a.east()) { GUIDE_MISSION } else { 0 }).s(map).b(q.target).s(map).b(x).b(y)
+        b.s(id).utf(&q.title).b(1).utf(&q.summary).utf(&q.offer).s(SHOW_GUIDE | if id == FIRST_QUEST { GUIDE_MISSION } else { 0 }).s(map).b(q.target).s(map).b(x).b(y)
             .utf(&q.offer).utf(&q.summary).utf(&q.done).i(self.data.high_exp(q.exp, a.level)).s(0).s(q.silver);
         // hadiah tetap, lalu hadiah pilihan (tidak disaring menurut kelas, seperti aslinya)
-        for list in [self.quest_gifts(id, q, a.job), q.choices.clone()] {
+        for list in [self.quest_gifts(id, q, a)?, q.choices.clone()] {
             b.b(list.len() as i64);
             for id in list {
                 let g = &self.data.goods[&id];
@@ -119,7 +120,7 @@ impl Core<'_> {
         for (h, k) in q.hunts.iter().zip(kills) {
             condition(&mut b, 2, |c| { c.s(h.monster).utf(&h.name).b(h.count).b(k.min(h.count)); });
         }
-        b.buf
+        Ok(b.buf)
     }
     /// Blok 4 (bit quest selesai) dan blok 8 (quest yang sedang diambil).
     pub fn write_quests(self, p: &mut Out, a: &Actor) -> Result<()> {
@@ -134,7 +135,7 @@ impl Core<'_> {
         let active: Vec<_> = state.iter().filter(|(_, s)| !s.done).collect();
         p.b(active.len() as i64);
         for (id, s) in active {
-            p.block(&self.quest_bytes(*id, &self.data.quest[id], a, s.kills));
+            p.block(&self.quest_bytes(*id, &self.data.quest[id], a, s.kills)?);
         }
         Ok(())
     }
@@ -172,7 +173,7 @@ impl Core<'_> {
         let mut out = Out::new(14501);
         out.b(list.len() as i64);
         for (id, q) in list {
-            out.block(&self.quest_bytes(*id, q, a, [0; 3]));
+            out.block(&self.quest_bytes(*id, q, a, [0; 3])?);
         }
         // kirim ulang kelompok di peta ini supaya pembantu ikut muncul/hilang tanpa pindah peta
         crate::monsters::write_groups(&mut out, self.data, a.map, &self.helped_monsters(a)?);
@@ -208,7 +209,7 @@ impl Core<'_> {
         if let Some(why) = self.lacking(a, id)? {
             return Ok(Out::refuse(14503, 1, why));
         }
-        let mut gifts = self.quest_gifts(id, q, a.job);
+        let mut gifts = self.quest_gifts(id, q, a)?;
         if !q.choices.is_empty() {
             if !q.choices.contains(&pick) {
                 return Ok(Out::refuse(14503, 1, "Choose one reward first"));
