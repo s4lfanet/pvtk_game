@@ -35,6 +35,7 @@ pub struct Core<'a> { pub db: &'a rusqlite::Connection, pub data: &'a data::Data
 pub struct Config {
     pub public_ip: String, // IP server yang bisa dijangkau HP
     pub port: u16,
+    pub bind: String, // alamat yang didengarkan; 127.0.0.1 untuk server di dalam HP
     pub panel_port: u16, // pintu kedua untuk panel, 0 = tidak dibuka
     pub panel_local: u16, // HTTP polos di 127.0.0.1 untuk uji dan pengembangan panel, 0 = mati
     pub name: String,
@@ -86,6 +87,7 @@ async fn run(path: &str) -> Result<()> {
     let number = |key: &str, default: &str| setting(key, default).parse::<u16>().with_context(|| format!("{key} bukan nomor port"));
     let config = Config {
         public_ip: setting("PVTK_IP", "192.168.1.10"), port: number("PVTK_PORT", "30000")?, panel_port: number("PVTK_PANEL_PORT", "0")?, panel_local: number("PVTK_PANEL_LOCAL", "0")?,
+        bind: setting("PVTK_BIND", "0.0.0.0"),
         name: setting("PVTK_NAME", "Salfanet"), dir: Path::new(path).parent().map(Path::to_owned).unwrap_or_default(), notice: setting("PVTK_NOTICE", ""),
         open_register: setting("PVTK_OPEN_REGISTER", "") == "1",
     };
@@ -98,10 +100,10 @@ async fn run(path: &str) -> Result<()> {
             None
         }
     };
-    let door = TcpListener::bind(("0.0.0.0", config.port)).await.with_context(|| format!("port {} tidak bisa dibuka", config.port))?;
+    let door = TcpListener::bind((config.bind.as_str(), config.port)).await.with_context(|| format!("port {} tidak bisa dibuka", config.port))?;
     println!("PVTK server {} di port {}", env!("CARGO_PKG_VERSION"), config.port);
     if config.panel_port != 0 {
-        match TcpListener::bind(("0.0.0.0", config.panel_port)).await {
+        match TcpListener::bind((config.bind.as_str(), config.panel_port)).await {
             Ok(second) => {
                 println!("Panel admin di port {}, dan juga lewat port {}", config.panel_port, config.port);
                 tokio::spawn(net::serve(app.clone(), second, false, tls.clone()));

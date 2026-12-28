@@ -34,6 +34,20 @@ if [ -n "${MUSIK:-}" ]; then
   kait 'Lpvtk/Musik;->mulai(Landroid/app/Activity;)V'
   sed -i 's/^doNotCompress:$/&\n- mp3/' "$W/app/apktool.yml"   # openFd butuh file tanpa kompresi
 fi
+# Versi offline (opsional): OFFLINE=<hasil offline/bangun-server.sh>, host diisi 127.0.0.1.
+# Server ikut di dalam APK; nama paket dibuat lain agar bisa terpasang bersama versi online.
+if [ -n "${OFFLINE:-}" ]; then
+  [ "$HOST" = 127.0.0.1 ] || { echo "Versi offline harus memakai host 127.0.0.1"; exit 1; }
+  for abi in arm64-v8a armeabi-v7a; do
+    mkdir -p "$W/app/lib/$abi"; cp "$OFFLINE/$abi/libpvtk.so" "$W/app/lib/$abi/"
+  done
+  mkdir -p "$W/app/smali/pvtk"; cp "$(dirname "$0")"/offline/*.smali "$W/app/smali/pvtk/"
+  kait 'Lpvtk/Server;->mulai(Landroid/app/Activity;)V'
+  sed -i 's/renameManifestPackage: null/renameManifestPackage: cmn.phongvan.truyenky.offline/' "$W/app/apktool.yml"
+  grep -rlF 'cmn.phongvan.truyenky.en.fileprovider' "$W/app/AndroidManifest.xml" "$W"/app/smali* |
+    xargs sed -i 's/cmn\.phongvan\.truyenky\.en\.fileprovider/cmn.phongvan.truyenky.offline.fileprovider/g'
+  sed -i 's|<string name="app_name">[^<]*</string>|<string name="app_name">PVTK Offline</string>|' "$W/app/res/values/strings.xml"
+fi
 java -jar "$APKTOOL" b -q -o "$W/unsigned.apk" "$W/app"
 zipalign -f 4 "$W/unsigned.apk" "$W/aligned.apk"
 
